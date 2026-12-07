@@ -1,0 +1,581 @@
+
+# ============================================================
+# 4 DARBAS. KLASIFIKAVIMAS
+# Individualus tyrimas – Decision Tree
+# ============================================================
+
+
+# 1. BIBLIOTEKOS IR BENDRI DUOMENYS ---------------------------
+
+library(dplyr)
+library(ggplot2)
+library(rpart)
+library(pROC)
+
+# Paleidžiamas bendras grupės kodas
+source("vykdymas.R")
+
+# Atsitiktinė sėkla
+set.seed(SEED)
+
+# Sukuriami rezultatų ir grafikų aplankai
+dir.create("rezultatai/decision_tree",
+           recursive = TRUE,
+           showWarnings = FALSE)
+
+dir.create("grafikai/decision_tree",
+           recursive = TRUE,
+           showWarnings = FALSE)
+
+
+# 2. BENDRŲ DUOMENŲ PATIKRINIMAS ------------------------------
+
+cat("\n--- DUOMENŲ AIBĖ ---\n")
+
+cat("Bendras objektų skaičius:", nrow(duom), "\n")
+cat("Požymių skaičius:", length(pozymiai), "\n")
+
+cat("\nKlasių pasiskirstymas:\n")
+print(table(duom$class))
+
+cat("\nMokymo imtis:", length(train_idx), "\n")
+cat("Testavimo imtis:", length(test_idx), "\n")
+
+cat("\nMokymo imties klasių pasiskirstymas:\n")
+print(table(mokymas$class))
+
+cat("\nTestavimo imties klasių pasiskirstymas:\n")
+print(table(duom$class[test_idx]))
+
+cat("\nKryžminės validacijos dalių pasiskirstymas:\n")
+print(table(fold_m, mokymas$class))
+
+
+# 3. PRADINIO SPRENDIMŲ MEDŽIO REZULTATAI ----------------------
+
+# Paimami bendrame tyrime gauti Decision Tree rezultatai
+dt_pradinis <- cv_visi %>%
+  filter(algoritmas == "SprendimuMedis")
+
+cat("\n--- PRADINIO MODELIO CV REZULTATAI ---\n")
+
+print(dt_pradinis)
+
+# Apskaičiuojamas pagrindinės metrikos vidurkis ir SD
+cat("\nMacro-F1 vidurkis:",
+    mean(dt_pradinis$macro_F1), "\n")
+
+cat("Macro-F1 standartinis nuokrypis:",
+    sd(dt_pradinis$macro_F1), "\n")
+
+# 4. HIPERPARAMETRŲ PAIEŠKOS TINKLELIS -----------------------
+
+# Sudaromos visos parametrų kombinacijos
+dt_grid <- expand.grid(
+  cp = c(0, 0.001, 0.005, 0.01, 0.02, 0.05),
+  maxdepth = c(2, 3, 5, 7, 10, 15, 30),
+  minsplit = c(10, 20, 30, 50),
+  minbucket = c(3, 5, 7, 10)
+)
+
+# Atmetamos nelogiškos kombinacijos:
+# mazge turi pakakti objektų dviem naujiems mazgams
+dt_grid <- dt_grid %>%
+  filter(minsplit >= 2 * minbucket)
+
+# Kiekvienai kombinacijai suteikiamas ID
+dt_grid$kombinacija <- seq_len(nrow(dt_grid))
+
+cat("\n--- PARAMETRŲ PAIEŠKOS TINKLELIS ---\n")
+
+cat("Parametrų kombinacijų skaičius:",
+    nrow(dt_grid), "\n")
+
+cat("Bendras modelių mokymų skaičius:",
+    nrow(dt_grid) * K_CV, "\n")
+
+# Parodomos pirmosios kombinacijos
+print(head(dt_grid, 10))
+
+# Išsaugomas parametrų tinklelis
+write.csv(
+  dt_grid,
+  "rezultatai/decision_tree/parametru_tinklelis.csv",
+  row.names = FALSE
+)
+# 5. SPRENDIMŲ MEDŽIO MOKYMO FUNKCIJA -----------------------
+
+mokyti_dt <- function(Xtr, ytr, parametrai) {
+  
+  d <- data.frame(Xtr, klase = ytr)
+  
+  modelis <- rpart::rpart(
+    klase ~ .,
+    data = d,
+    method = "class",
+    parms = list(split = "gini"),
+    
+    control = rpart::rpart.control(
+      cp = parametrai$cp,
+      maxdepth = parametrai$maxdepth,
+      minsplit = parametrai$minsplit,
+      minbucket = parametrai$minbucket,
+      xval = 0
+    )
+  )
+  
+  return(modelis)
+}
+
+# 6. PROGNOZAVIMO FUNKCIJA -----------------------------------
+
+prognozuoti_dt <- function(modelis, X) {
+  
+  prob <- predict(
+    modelis,
+    newdata = as.data.frame(X),
+    type = "prob"
+  )[, "Premium"]
+  
+  return(prob)
+}
+# 7. KRYŽMINĖS VALIDACIJOS DUOMENŲ PARUOŠIMAS -------------
+
+dt_cv_duomenys <- vector("list", K_CV)
+
+for (f in seq_len(K_CV)) {
+  
+  # Mokymo ir validavimo indeksai
+  tr <- which(fold_m != f)
+  va <- which(fold_m == f)
+  
+  # Apdorojimo parametrų nustatymas mokymo dalyje
+  p <- mokyti_grandine(mokymas[tr, ])
+  
+  # Paruoštų duomenų išsaugojimas
+  dt_cv_duomenys[[f]] <- list(
+    
+    Xtr = p$Xtr,
+    ytr = mokymas$class[tr][p$keep],
+    
+    Xva = taikyti_grandine(p, mokymas[va, ]),
+    yva = mokymas$class[va]
+    
+  )
+  
+  cat("Paruošta CV dalis:", f,
+      "| Mokymas:", nrow(p$Xtr),
+      "| Validavimas:", length(va), "\n")
+}
+
+
+# 8. HIPERPARAMETRŲ OPTIMIZAVIMAS ---------------------------
+
+dt_cv_rezultatai <- vector(
+  "list", nrow(dt_grid) * K_CV
+)
+
+eilute <- 1
+dt_pradzia <- Sys.time()
+
+# Ciklas per visas parametrų kombinacijas
+for (i in seq_len(nrow(dt_grid))) {
+  
+  param <- dt_grid[i, ]
+  
+  # Ciklas per visas 5 CV dalis
+  for (f in seq_len(K_CV)) {
+    
+    d <- dt_cv_duomenys[[f]]
+    
+    set.seed(SEED)
+    
+    # Sukuriamas naujas sprendimų medis
+    modelis <- mokyti_dt(d$Xtr, d$ytr, param)
+    
+    # Mokymo ir validavimo duomenų prognozės
+    prob_tr <- prognozuoti_dt(modelis, d$Xtr)
+    prob_va <- prognozuoti_dt(modelis, d$Xva)
+    
+    # Kokybės rodiklių skaičiavimas
+    met_tr <- metrikos(d$ytr, prob_tr)
+    met_va <- metrikos(d$yva, prob_va)
+    
+    # Rezultatų išsaugojimas
+    dt_cv_rezultatai[[eilute]] <- data.frame(
+      
+      kombinacija = param$kombinacija,
+      cp = param$cp,
+      maxdepth = param$maxdepth,
+      minsplit = param$minsplit,
+      minbucket = param$minbucket,
+      
+      dalis = f,
+      
+      macro_F1_train = unname(met_tr["macro_F1"]),
+      macro_F1_val = unname(met_va["macro_F1"]),
+      
+      accuracy = unname(met_va["accuracy"]),
+      
+      balanced_accuracy =
+        unname(met_va["balanced_accuracy"]),
+      
+      ROC_AUC = unname(met_va["ROC_AUC"]),
+      
+      recall_Ideal = unname(met_va["recall_Ideal"]),
+      recall_Premium = unname(met_va["recall_Premium"]),
+      
+      # Galutinių medžio mazgų skaičius
+      lapai = sum(modelis$frame$var == "<leaf>")
+      
+    )
+    
+    eilute <- eilute + 1
+  }
+  
+  # Vykdymo progreso rodymas
+  if (i %% 50 == 0 || i == nrow(dt_grid)) {
+    
+    cat("Atlikta:", i, "/", nrow(dt_grid),
+        "|", round(i / nrow(dt_grid) * 100, 1),
+        "%\n")
+  }
+}
+
+# Visų rezultatų sujungimas
+dt_cv_visi <- bind_rows(dt_cv_rezultatai)
+
+# Vykdymo laikas
+cat("\nVykdymo laikas:\n")
+print(Sys.time() - dt_pradzia)
+
+# Rezultatų išsaugojimas
+write.csv(
+  dt_cv_visi,
+  "rezultatai/decision_tree/cv_visi_rezultatai.csv",
+  row.names = FALSE
+)
+
+cat("\nRezultatų eilučių skaičius:",
+    nrow(dt_cv_visi), "\n")
+
+# 9. HIPERPARAMETRŲ TYRIMO SUVESTINĖ -----------------------
+
+# Kiekvienos parametrų kombinacijos rezultatų apibendrinimas
+dt_suvestine <- dt_cv_visi %>%
+  
+  group_by(
+    kombinacija, cp, maxdepth,
+    minsplit, minbucket
+  ) %>%
+  
+  summarise(
+    
+    # Mokymo imties Macro-F1 vidurkis
+    macro_F1_train_vid = mean(macro_F1_train),
+    
+    # Validavimo imties Macro-F1 vidurkis ir SD
+    macro_F1_vid = mean(macro_F1_val),
+    macro_F1_sd = sd(macro_F1_val),
+    
+    # Bendras klasifikavimo tikslumas
+    accuracy_vid = mean(accuracy),
+    accuracy_sd = sd(accuracy),
+    
+    # Subalansuotas tikslumas
+    balanced_accuracy_vid = mean(balanced_accuracy),
+    
+    # Plotas po ROC kreive
+    ROC_AUC_vid = mean(ROC_AUC),
+    
+    # Atskirų klasių jautrumas
+    recall_Ideal_vid = mean(recall_Ideal),
+    recall_Premium_vid = mean(recall_Premium),
+    
+    # Vidutinis galutinių medžio mazgų skaičius
+    lapai_vid = mean(lapai),
+    
+    # Mokymo ir validavimo rezultatų skirtumas
+    overfitting = macro_F1_train_vid - macro_F1_vid,
+    
+    .groups = "drop"
+    
+  ) %>%
+  
+  # Rikiuojama pagal didžiausią Macro-F1,
+  # mažiausią SD ir mažiausią medžio sudėtingumą
+  arrange(desc(macro_F1_vid), macro_F1_sd, lapai_vid)
+
+
+# 9.1. VISŲ KOMBINACIJŲ REZULTATŲ IŠSAUGOJIMAS ------------
+
+write.csv(
+  dt_suvestine,
+  "rezultatai/decision_tree/cv_suvestine.csv",
+  row.names = FALSE
+)
+
+cat("\nApibendrintų kombinacijų skaičius:",
+    nrow(dt_suvestine), "\n")
+
+
+# 9.2. DEŠIMT GERIAUSIŲ PARAMETRŲ KOMBINACIJŲ --------------
+
+cat("\n--- TOP 10 PARAMETRŲ KOMBINACIJŲ ---\n")
+
+dt_top10 <- dt_suvestine %>%
+  select(
+    kombinacija,
+    cp,
+    maxdepth,
+    minsplit,
+    minbucket,
+    macro_F1_vid,
+    macro_F1_sd,
+    macro_F1_train_vid,
+    overfitting,
+    lapai_vid
+  ) %>%
+  slice_head(n = 10)
+
+print(as.data.frame(dt_top10), digits = 5)
+
+write.csv(
+  dt_top10,
+  "rezultatai/decision_tree/top10_parametru.csv",
+  row.names = FALSE
+)
+
+
+# 9.3. GERIAUSIOS PARAMETRŲ KOMBINACIJOS PARINKIMAS ---------
+
+dt_geriausias <- dt_suvestine[1, ]
+
+cat("\n--- GERIAUSIA PARAMETRŲ KOMBINACIJA ---\n")
+
+print(as.data.frame(dt_geriausias), digits = 5)
+
+write.csv(
+  dt_geriausias,
+  "rezultatai/decision_tree/geriausi_parametrai.csv",
+  row.names = FALSE
+)
+# 9.4. PRADINIO IR OPTIMIZUOTO MODELIO PALYGINIMAS ---------
+
+dt_palyginimas <- data.frame(
+  rodiklis = rep(c(
+    "Macro-F1", "Accuracy", "Balanced Accuracy",
+    "ROC-AUC", "Recall Ideal", "Recall Premium"
+  ), 2),
+  
+  modelis = rep(c("Pradinis", "Optimizuotas"), each = 6),
+  
+  reiksme = c(
+    mean(dt_pradinis$macro_F1),
+    mean(dt_pradinis$accuracy),
+    mean(dt_pradinis$balanced_accuracy),
+    mean(dt_pradinis$ROC_AUC),
+    mean(dt_pradinis$recall_Ideal),
+    mean(dt_pradinis$recall_Premium),
+    
+    dt_geriausias$macro_F1_vid,
+    dt_geriausias$accuracy_vid,
+    dt_geriausias$balanced_accuracy_vid,
+    dt_geriausias$ROC_AUC_vid,
+    dt_geriausias$recall_Ideal_vid,
+    dt_geriausias$recall_Premium_vid
+  )
+)
+
+dt_palyginimas$modelis <- factor(
+  dt_palyginimas$modelis,
+  levels = c("Pradinis", "Optimizuotas")
+)
+
+# Palyginimo grafikas
+g_palyginimas <- ggplot(
+  dt_palyginimas,
+  aes(x = rodiklis, y = reiksme, fill = modelis)
+) +
+  geom_col(
+    position = position_dodge(0.8),
+    width = 0.7
+  ) +
+  geom_text(
+    aes(label = sprintf("%.4f", reiksme)),
+    position = position_dodge(0.8),
+    hjust = -0.1,
+    size = 3.5
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, 1.08)) +
+  scale_fill_manual(
+    values = c(
+      "Pradinis" = "#9CA3AF",
+      "Optimizuotas" = "#2878B5"
+    )
+  ) +
+  labs(
+    title = "Pradinio ir optimizuoto sprendimų medžio palyginimas",
+    subtitle = "5 dalių kryžminės validacijos rezultatai",
+    x = NULL,
+    y = "Rodiklio reikšmė",
+    fill = "Modelis"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold")
+  )
+
+print(g_palyginimas)
+
+ggsave(
+  "grafikai/decision_tree/modeliu_palyginimas.png",
+  g_palyginimas,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
+
+write.csv(
+  dt_palyginimas,
+  "rezultatai/decision_tree/modeliu_palyginimas.csv",
+  row.names = FALSE
+)
+# 9.5. PERSIMOKYMO ANALIZĖ --------------------------------
+
+# Atrenkami geriausios kombinacijos CV rezultatai
+dt_best_cv <- dt_cv_visi %>%
+  filter(kombinacija == dt_geriausias$kombinacija)
+
+# Paruošiami duomenys grafikui
+dt_persimokymas <- data.frame(
+  dalis = rep(dt_best_cv$dalis, 2),
+  imtis = rep(
+    c("Mokymo", "Validavimo"),
+    each = nrow(dt_best_cv)
+  ),
+  macro_F1 = c(
+    dt_best_cv$macro_F1_train,
+    dt_best_cv$macro_F1_val
+  )
+)
+
+# Mokymo ir validavimo rezultatų grafikas
+g_persimokymas <- ggplot(
+  dt_persimokymas,
+  aes(x = dalis, y = macro_F1, color = imtis)
+) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 1:5) +
+  scale_color_manual(
+    values = c(
+      "Mokymo" = "#2878B5",
+      "Validavimo" = "#2E8B57"
+    )
+  ) +
+  labs(
+    title = "Sprendimų medžio persimokymo analizė",
+    subtitle = "Optimali hiperparametrų kombinacija",
+    x = "CV dalis",
+    y = "Macro-F1",
+    color = "Imtis"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold")
+  )
+
+print(g_persimokymas)
+
+ggsave(
+  "grafikai/decision_tree/persimokymo_analize.png",
+  g_persimokymas,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+
+write.csv(
+  dt_persimokymas,
+  "rezultatai/decision_tree/persimokymo_analize.csv",
+  row.names = FALSE
+)
+# 9.6. KRYŽMINĖS VALIDACIJOS BOXPLOTAI ---------------------
+
+dt_boxplot <- data.frame(
+  modelis = rep(
+    c("Pradinis", "Optimizuotas"),
+    each = K_CV
+  ),
+  dalis = c(
+    dt_pradinis$dalis,
+    dt_best_cv$dalis
+  ),
+  macro_F1 = c(
+    dt_pradinis$macro_F1,
+    dt_best_cv$macro_F1_val
+  )
+)
+
+dt_boxplot$modelis <- factor(
+  dt_boxplot$modelis,
+  levels = c("Pradinis", "Optimizuotas")
+)
+
+g_boxplot <- ggplot(
+  dt_boxplot,
+  aes(x = modelis, y = macro_F1, fill = modelis)
+) +
+  geom_boxplot(
+    width = 0.45,
+    alpha = 0.6,
+    outlier.shape = NA
+  ) +
+  geom_jitter(
+    width = 0.08,
+    size = 2.5
+  ) +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    shape = 23,
+    size = 4,
+    fill = "white"
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Pradinis" = "#9CA3AF",
+      "Optimizuotas" = "#2878B5"
+    )
+  ) +
+  labs(
+    title = "Sprendimų medžio CV rezultatų stabilumas",
+    subtitle = "Pradinių ir optimizuotų parametrų palyginimas",
+    x = "Modelis",
+    y = "Macro-F1"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold")
+  )
+
+print(g_boxplot)
+
+ggsave(
+  "grafikai/decision_tree/cv_boxplot.png",
+  g_boxplot,
+  width = 7,
+  height = 5,
+  dpi = 300
+)
+
+write.csv(
+  dt_boxplot,
+  "rezultatai/decision_tree/cv_boxplot.csv",
+  row.names = FALSE
+)

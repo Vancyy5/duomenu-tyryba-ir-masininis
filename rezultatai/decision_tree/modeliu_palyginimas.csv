@@ -1,0 +1,13 @@
+"rodiklis","modelis","reiksme"
+"Macro-F1","Pradinis",0.914208725731202
+"Accuracy","Pradinis",0.914375
+"Balanced Accuracy","Pradinis",0.914375
+"ROC-AUC","Pradinis",0.914375
+"Recall Ideal","Pradinis",0.9525
+"Recall Premium","Pradinis",0.87625
+"Macro-F1","Optimizuotas",0.914234249905822
+"Accuracy","Optimizuotas",0.914375
+"Balanced Accuracy","Optimizuotas",0.914375
+"ROC-AUC","Optimizuotas",0.921791015625
+"Recall Ideal","Optimizuotas",0.945
+"Recall Premium","Optimizuotas",0.88375

@@ -1,0 +1,2 @@
+"kombinacija","cp","maxdepth","minsplit","minbucket","macro_F1_train_vid","macro_F1_vid","macro_F1_sd","accuracy_vid","accuracy_sd","balanced_accuracy_vid","ROC_AUC_vid","recall_Ideal_vid","recall_Premium_vid","lapai_vid","overfitting"
+15,0.005,5,10,3,0.916150864759875,0.914234249905822,0.0113794828699621,0.914375,0.0112347987576547,0.914375,0.921791015625,0.945,0.88375,2.6,0.00191661485405292
