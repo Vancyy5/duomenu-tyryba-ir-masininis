@@ -579,3 +579,194 @@ write.csv(
   "rezultatai/decision_tree/cv_boxplot.csv",
   row.names = FALSE
 )
+
+# 10. HIPERPARAMETRŲ ĮTAKOS ANALIZĖ --------------------------
+
+# Tiriami hiperparametrai
+dt_parametrai <- c(
+  "cp", "maxdepth", "minsplit", "minbucket"
+)
+
+# Vieno hiperparametro įtakos analizės funkcija
+dt_parametro_analize <- function(parametras, pavadinimas) {
+  
+  duomenys <- dt_suvestine
+  
+  # Kiti trys parametrai paliekami optimalūs
+  kiti_parametrai <- setdiff(dt_parametrai, parametras)
+  
+  for (p in kiti_parametrai) {
+    
+    duomenys <- duomenys %>%
+      filter(near(.data[[p]], dt_geriausias[[p]]))
+    
+  }
+  
+  # Rezultatai surikiuojami pagal tiriamą parametrą
+  duomenys <- duomenys %>%
+    arrange(.data[[parametras]])
+  
+  # Grafiko kūrimas
+  grafikas <- ggplot(
+    duomenys,
+    aes(x = factor(.data[[parametras]]), group = 1)
+  ) +
+    
+    # Validavimo rezultatų standartinis nuokrypis
+    geom_errorbar(
+      aes(
+        ymin = macro_F1_vid - macro_F1_sd,
+        ymax = macro_F1_vid + macro_F1_sd
+      ),
+      width = 0.12,
+      color = "#2E8B57"
+    ) +
+    
+    # Mokymo rezultatai
+    geom_line(
+      aes(
+        y = macro_F1_train_vid,
+        color = "Mokymo"
+      ),
+      linewidth = 1
+    ) +
+    
+    geom_point(
+      aes(
+        y = macro_F1_train_vid,
+        color = "Mokymo"
+      ),
+      size = 3
+    ) +
+    
+    # Validavimo rezultatai
+    geom_line(
+      aes(
+        y = macro_F1_vid,
+        color = "Validavimo"
+      ),
+      linewidth = 1
+    ) +
+    
+    geom_point(
+      aes(
+        y = macro_F1_vid,
+        color = "Validavimo"
+      ),
+      size = 3
+    ) +
+    
+    # Pažymima optimali parametro reikšmė
+    geom_point(
+      data = duomenys %>%
+        filter(
+          near(
+            .data[[parametras]],
+            dt_geriausias[[parametras]]
+          )
+        ),
+      aes(y = macro_F1_vid),
+      shape = 21,
+      fill = "#FFD700",
+      color = "black",
+      size = 5
+    ) +
+    
+    scale_color_manual(
+      values = c(
+        "Mokymo" = "#2878B5",
+        "Validavimo" = "#2E8B57"
+      )
+    ) +
+    
+    labs(
+      title = paste(pavadinimas, "įtaka Macro-F1"),
+      subtitle = "Kiti hiperparametrai fiksuoti; paklaidos juostos ± SD",
+      x = parametras,
+      y = "Macro-F1",
+      color = "Imtis",
+      caption = "Geltonas taškas – pasirinkta optimali reikšmė"
+    ) +
+    
+    theme_minimal(base_size = 12) +
+    
+    theme(
+      legend.position = "bottom",
+      plot.title = element_text(face = "bold")
+    )
+  
+  # Grafiko išsaugojimas
+  ggsave(
+    filename = paste0(
+      "grafikai/decision_tree/",
+      parametras, "_itaka.png"
+    ),
+    plot = grafikas,
+    width = 8,
+    height = 5,
+    dpi = 300
+  )
+  
+  # Rezultatų išsaugojimas
+  write.csv(
+    duomenys,
+    paste0(
+      "rezultatai/decision_tree/",
+      parametras, "_itaka.csv"
+    ),
+    row.names = FALSE
+  )
+  
+  # Rezultatų išvedimas į Console
+  print(
+    as.data.frame(
+      duomenys %>%
+        select(
+          all_of(parametras),
+          macro_F1_train_vid,
+          macro_F1_vid,
+          macro_F1_sd,
+          overfitting,
+          lapai_vid
+        )
+    ),
+    digits = 6
+  )
+  
+  print(grafikas)
+  
+  return(grafikas)
+}
+
+# 10.3. HIPERPARAMETRŲ GRAFIKŲ BRAIŽYMAS ---------------------
+
+cat("\n--- CP PARAMETRO ANALIZĖ ---\n")
+
+g_cp <- dt_parametro_analize(
+  "cp",
+  "Medžio sudėtingumo parametro"
+)
+
+
+cat("\n--- MAXDEPTH PARAMETRO ANALIZĖ ---\n")
+
+g_depth <- dt_parametro_analize(
+  "maxdepth",
+  "Maksimalaus medžio gylio"
+)
+
+
+cat("\n--- MINSPLIT PARAMETRO ANALIZĖ ---\n")
+
+g_split <- dt_parametro_analize(
+  "minsplit",
+  "Minimalaus dalijamo mazgo dydžio"
+)
+
+
+cat("\n--- MINBUCKET PARAMETRO ANALIZĖ ---\n")
+
+g_bucket <- dt_parametro_analize(
+  "minbucket",
+  "Minimalaus galutinio mazgo dydžio"
+)

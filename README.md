@@ -381,3 +381,155 @@ Grafikai saugomi aplanke `grafikai/decision_tree/`.
 | `modeliu_palyginimas.png` | Klasifikavimo kokybės rodiklių palyginimas |
 | `persimokymo_analize.png` | Mokymo ir validavimo rezultatų palyginimas |
 | `cv_boxplot.png` | Klasifikavimo rezultatų stabilumo analizė |
+
+### 11. Hiperparametrų įtakos analizė
+
+Siekiant nustatyti atskirų hiperparametrų įtaką
+klasifikavimo kokybei, keičiamas vienas parametras,
+o likę trys paliekami optimalūs.
+
+Analizei naudojami anksčiau atlikto Grid Search rezultatai.
+Papildomas modelių mokymas neatliekamas.
+
+Grafikuose pateikiami mokymo ir validavimo Macro-F1
+vidurkiai, validavimo standartinis nuokrypis (± SD)
+ir pažymėta pasirinkta optimali parametro reikšmė.
+
+#### 11.1. Medžio sudėtingumo parametro (cp) įtaka
+
+| cp | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Lapų vidurkis |
+|---:|---:|---:|---:|---:|
+| 0 | 0.925979 | 0.908731 | 0.012010 | 14.2 |
+| 0.001 | 0.923858 | 0.912480 | 0.008472 | 8.0 |
+| 0.005 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 0.01 | 0.914479 | 0.914209 | 0.011393 | 2.0 |
+| 0.02 | 0.914479 | 0.914209 | 0.011393 | 2.0 |
+| 0.05 | 0.914479 | 0.914209 | 0.011393 | 2.0 |
+
+![CP parametro įtaka](grafikai/decision_tree/cp_itaka.png)
+
+Esant cp = 0, gaunamas didžiausias mokymo Macro-F1,
+tačiau mažiausias validavimo Macro-F1 tarp tirtų
+cp reikšmių. Tai rodo persimokymo požymius.
+
+Didinant cp reikšmę, mažėja medžio sudėtingumas
+ir mokymo bei validavimo rezultatų skirtumas.
+
+Vidutinis medžio lapų skaičius sumažėja nuo 14.2
+iki 2.6, kai cp padidinamas nuo 0 iki 0.005.
+
+Didžiausias validavimo Macro-F1 (0.914234)
+pasiekiamas, kai cp = 0.005.
+
+Toliau didinant cp nuo 0.01 iki 0.05,
+klasifikavimo rezultatai ir medžio sudėtingumas
+nebesikeičia.
+
+#### 11.2. Maksimalaus medžio gylio (maxdepth) įtaka
+
+| maxdepth | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Lapų vidurkis |
+|---:|---:|---:|---:|---:|
+| 2 | 0.914479 | 0.914209 | 0.011393 | 2.0 |
+| 3 | 0.914479 | 0.914209 | 0.011393 | 2.0 |
+| 5 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 7 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 10 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 15 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 30 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+
+![Maksimalaus medžio gylio įtaka](grafikai/decision_tree/maxdepth_itaka.png)
+
+Didinant maksimalų medžio gylį nuo 2 iki 5,
+validavimo Macro-F1 pagerėja labai nežymiai.
+
+Didinant maksimalų gylį nuo 5 iki 30,
+klasifikavimo rezultatai nesikeičia.
+
+Tai galima paaiškinti tuo, kad cp parametras
+jau apriboja medžio augimą, todėl didesnis
+leistinas medžio gylis nesukuria papildomų dalijimų.
+
+Pasirinkta maxdepth = 5, nes tai mažiausias
+iš tirtų maksimalių gylių, su kuriuo pasiekiamas
+geriausias validavimo rezultatas.
+
+#### 11.3. Minimalaus dalijamo mazgo dydžio (minsplit) įtaka
+
+| minsplit | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Lapų vidurkis |
+|---:|---:|---:|---:|---:|
+| 10 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 20 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 30 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 50 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+
+![Minimalaus dalijamo mazgo dydžio įtaka](grafikai/decision_tree/minsplit_itaka.png)
+
+Visos tirtos minsplit reikšmės davė vienodus
+mokymo ir validavimo rezultatus.
+
+Nustatyta, kad, esant kitiems fiksuotiems
+optimaliems hiperparametrams, minsplit neturėjo
+pastebimos įtakos klasifikavimo kokybei,
+rezultatų stabilumui ir medžio sudėtingumui.
+
+#### 11.4. Minimalaus galutinio mazgo dydžio (minbucket) įtaka
+
+| minbucket | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Lapų vidurkis |
+|---:|---:|---:|---:|---:|
+| 3 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+| 5 | 0.916151 | 0.914234 | 0.011379 | 2.6 |
+
+![Minimalaus galutinio mazgo dydžio įtaka](grafikai/decision_tree/minbucket_itaka.png)
+
+Fiksuojant minsplit = 10 ir taikant pasirinktą
+apribojimą minsplit >= 2 * minbucket,
+analizuojamos minbucket reikšmės 3 ir 5.
+
+Abi parametro reikšmės davė identiškus
+klasifikavimo kokybės ir stabilumo rezultatus.
+
+Tarp šių dviejų reikšmių minbucket parametro
+įtakos klasifikavimo kokybei nenustatyta.
+
+#### 11.5. Hiperparametrų įtakos apibendrinimas
+
+| Parametras | Pastebėta įtaka |
+|---|---|
+| cp | Didžiausia įtaka klasifikavimo kokybei ir medžio sudėtingumui |
+| maxdepth | Labai nedidelė įtaka |
+| minsplit | Įtakos nenustatyta |
+| minbucket | Įtakos nenustatyta tarp tirtų reikšmių |
+
+Didžiausią įtaką sprendimų medžio klasifikavimo
+kokybei ir sudėtingumui turėjo cp parametras.
+
+Mažos cp reikšmės leido suformuoti sudėtingesnius
+medžius, tačiau padidino mokymo ir validavimo
+rezultatų skirtumą.
+
+Pasirinkus cp = 0.005, pasiekiamas didžiausias
+validavimo Macro-F1 vidurkis ir išlaikomas
+nedidelis medžio sudėtingumas.
+
+Kitų hiperparametrų įtaka, esant fiksuotoms
+optimalioms parametrų reikšmėms, buvo labai
+nedidelė arba nepastebima.
+
+Tai paaiškina, kodėl skirtingos hiperparametrų
+kombinacijos davė vienodus klasifikavimo rezultatus.
+
+### 12. Papildomi tyrimo failai
+
+| Rezultatų failas | Turinys |
+|---|---|
+| `cp_itaka.csv` | CP parametro tyrimo rezultatai |
+| `maxdepth_itaka.csv` | Maksimalaus medžio gylio tyrimo rezultatai |
+| `minsplit_itaka.csv` | Minimalaus dalijamo mazgo dydžio tyrimas |
+| `minbucket_itaka.csv` | Minimalaus galutinio mazgo dydžio tyrimas |
+
+| Grafiko failas | Turinys |
+|---|---|
+| `cp_itaka.png` | Medžio sudėtingumo parametro įtaka |
+| `maxdepth_itaka.png` | Maksimalaus medžio gylio įtaka |
+| `minsplit_itaka.png` | Minimalaus dalijamo mazgo dydžio įtaka |
+| `minbucket_itaka.png` | Minimalaus galutinio mazgo dydžio įtaka |
