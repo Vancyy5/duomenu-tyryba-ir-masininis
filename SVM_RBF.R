@@ -41,8 +41,8 @@ cat("Macro-F1 standartinis nuokrypis:", sd(svm_pradinis$macro_F1), "\n")
 # cost – baudos už klaidas dydis, gamma – RBF branduolio plotis
 # Į tinklelį įtraukta ir pradinė reikšmė gamma = 1/19
 svm_grid <- expand.grid(
-  cost = c(0.1, 0.5, 1, 5, 10, 50, 100),
-  gamma = c(0.001, 0.005, 0.01, 1 / 19, 0.1, 0.5)
+  cost = c(1, 5, 10, 50, 100, 500, 1000, 5000),
+  gamma = c(0.001, 0.002, 0.003, 0.005, 0.007, 0.01, 1 / 19)
 )
 
 # Kiekvienai kombinacijai suteikiamas ID

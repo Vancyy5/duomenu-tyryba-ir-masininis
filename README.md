@@ -572,3 +572,363 @@ tačiau atitinka visus nustatytus atrankos kriterijus.
 
 Visos 70 kombinacijų išsaugotos faile
 `rezultatai/decision_tree/vienodai_geros_kombinacijos.csv`.
+
+---
+
+## SVM 
+
+Pasirinktas atraminių vektorių klasifikatorius (Support Vector Machine, SVM) su RBF branduoliu. Pradiniame šešių
+klasifikatorių palyginime jis užėmė trečią vietą pagal Macro-F1
+(0.9075) ir turėjo mažiausią rezultatų kintamumą (SD = 0.0070).
+
+Naudojama R biblioteka `e1071` (`svm`), Premium – teigiama klasė.
+
+### 1. Algoritmo veikimas ir hiperparametrai
+
+SVM ieško ribos (hiperplokštumos), kuri atskiria dvi klases taip, kad
+atstumas iki artimiausių abiejų klasių objektų (paraštė) būtų
+didžiausias. Artimiausi objektai vadinami atraminiais vektoriais, tik
+jie lemia ribos padėtį.
+
+Kai klasių tiese atskirti negalima, naudojamas branduolys. Jis leidžia
+rasti netiesinę ribą, neperskaičiuojant duomenų į aukštesnės dimensijos
+erdvę tiesiogiai. Čia naudojamas RBF (Gauso) branduolys:
+
+K(Xi, Xj) = exp(−γ · ‖Xi − Xj‖²)
+
+Artimi objektai turi panašumą, artimą 1, tolimi – artimą 0.
+
+| Parametras | Ką valdo | Pradinė reikšmė |
+|---|---|---:|
+| `cost` | Bauda už klaidas. Didelė reikšmė reiškia mažiau leidžiamų klaidų mokyme ir sudėtingesnę ribą, maža – platesnę paraštę | 1 |
+| `gamma` | RBF branduolio plotis. Didelė reikšmė reiškia siaurą, vingiuotą ribą (persimokymo rizika), maža – glotnią | 1/19 ≈ 0.0526 |
+
+SVM jautrus požymių mastelio skirtumams, todėl naudojamas bendras
+grupės apdorojimas su robust scaling (parametrai nustatomi tik mokymo
+dalyje). Balansavimas netaikytas, nes klasės subalansuotos (2000 / 2000).
+
+### 2. Tyrimo metodika
+
+- Duomenų aibė: `A02.csv`, 4000 objektų, 19 požymių.
+- Mokymo imtis: 3200, testavimo imtis: 800 (po 400 kiekvienos klasės).
+- Validavimas: 5 dalių stratifikuota kryžminė validacija (tos pačios
+  dalys kaip ir kitiems grupės nariams), `SEED = 42`.
+- Pagrindinė metrika: **Macro-F1**. Klasės subalansuotos ir vienodai
+  svarbios, todėl pasirinkta metrika, vienodai vertinanti abi klases.
+  Papildomai: balansuotas tikslumas, kiekvienos klasės jautrumas ir
+  preciziškumas, ROC-AUC.
+- Kiekvienoje CV iteracijoje užpildymo, išskirčių šalinimo ir normavimo
+  parametrai nustatomi tik tos iteracijos mokymo dalyje (po išskirčių
+  šalinimo mokymui lieka 2546–2550 objektų, validavimui – 640).
+- Kiekvienam parametrų deriniui ir CV daliai mokomas naujas SVM modelis.
+- Testavimo imtis parametrams parinkti nenaudota.
+
+### 3. Pradinio klasifikatoriaus rezultatai
+
+Parametrai: `cost = 1`, `gamma = 1/19`.
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Macro-F1 vidurkis | 0.907497 |
+| Macro-F1 SD | 0.007025 |
+| Balanced Accuracy | 0.9075 |
+| ROC-AUC | 0.9608 |
+| Recall Ideal | 0.9075 |
+| Recall Premium | 0.9075 |
+
+| CV dalis | Macro-F1 | Accuracy |
+|---:|---:|---:|
+| 1 | 0.895306 | 0.895313 |
+| 2 | 0.910936 | 0.910938 |
+| 3 | 0.907811 | 0.907813 |
+| 4 | 0.912499 | 0.912500 |
+| 5 | 0.910936 | 0.910938 |
+
+Abi klasės atpažįstamos vienodai gerai.
+
+### 4. Hiperparametrų paieškos tinklelis
+
+| Parametras | Tiriamos reikšmės |
+|---|---|
+| `cost` | 1, 5, 10, 50, 100, 500, 1000, 5000 |
+| `gamma` | 0.001, 0.002, 0.003, 0.005, 0.007, 0.01, 1/19 (≈ 0.0526) |
+
+- Parametrų kombinacijų skaičius: 56 (pradinės reikšmės `cost = 1`,
+  `gamma = 1/19` įtrauktos).
+- Modelių mokymų skaičius: 280 (56 × 5 CV dalys).
+- Vykdymo laikas: 6.56 min.
+- Atrankos kriterijus: didžiausias validavimo Macro-F1 vidurkis,
+  esant lygiems – mažesnis SD.
+- Tinklelis sudarytas po pirminės paieškos, kurioje geriausias `cost`
+  buvo ties tinklelio riba: `cost` išplėstas iki 5000, `gamma` sutankinta
+  aplink pirminį optimumą, aiškiai persimokančios reikšmės
+  (`gamma` ≥ 0.1) atmestos.
+
+#### 4.1. Dešimt geriausių parametrų kombinacijų
+
+| Nr. | cost | gamma | Macro-F1 | SD | Mokymo Macro-F1 | Skirtumas | Atraminių vektorių dalis |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 36 | 50 | 0.0070 | 0.91374 | 0.00728 | 0.91829 | 0.0046 | 26.0 % |
+| 29 | 100 | 0.0050 | 0.91343 | 0.00705 | 0.91806 | 0.0046 | 25.9 % |
+| 14 | 500 | 0.0020 | 0.91281 | 0.00907 | 0.91806 | 0.0052 | 26.0 % |
+| 15 | 1000 | 0.0020 | 0.91124 | 0.01108 | 0.91766 | 0.0064 | 25.0 % |
+| 8 | 5000 | 0.0010 | 0.91092 | 0.01067 | 0.91821 | 0.0073 | 24.7 % |
+| 44 | 50 | 0.0100 | 0.91061 | 0.00972 | 0.91923 | 0.0086 | 25.0 % |
+| 23 | 1000 | 0.0030 | 0.91061 | 0.01092 | 0.91876 | 0.0081 | 24.0 % |
+| 22 | 500 | 0.0030 | 0.91061 | 0.01097 | 0.91829 | 0.0077 | 24.9 % |
+| 37 | 100 | 0.0070 | 0.91030 | 0.00875 | 0.91821 | 0.0079 | 24.9 % |
+| 50 | 5 | 0.0526 | 0.90969 | 0.00844 | 0.92544 | 0.0158 | 25.4 % |
+
+Skirtumas tarp geriausio ir dešimto derinio (0.4 p.p.) yra mažesnis už
+SD (≈ 0.7 p.p.), todėl aiškaus lyderio nėra. Pirmieji du deriniai
+skiriasi tik 0.0003.
+
+Geriausi deriniai išsidėsto išilgai "įstrižainės": didesnį `cost`
+atitinka mažesnė `gamma` (50 / 0.007, 100 / 0.005, 500 / 0.002,
+5000 / 0.001). Tai rodo, kad abu parametrai kartu valdo ribos
+sudėtingumą ir panašų rezultatą galima gauti keliais deriniais.
+
+Parinkta kombinacija Nr. 36: **cost = 50, gamma = 0.007**. Tai vienintelis
+derinys su tokiu Macro-F1 ir SD (vienodai gerų kombinacijų nėra), o
+optimumas yra tinklelio viduje.
+
+![Hiperparametrų šilumos žemėlapis](grafikai/svm/sildymo_zemelapis.png)
+
+### 5. Pradinio ir parinkto modelio palyginimas (CV)
+
+| Rodiklis | Pradinis | Parinktas |
+|---|---:|---:|
+| cost | 1 | 50 |
+| gamma | 0.0526 | 0.007 |
+| Macro-F1 | 0.90750 | 0.91374 |
+| Macro-F1 SD | 0.00702 | 0.00728 |
+| Balanced Accuracy | 0.90750 | 0.91375 |
+| ROC-AUC | 0.96075 | 0.95923 |
+| Recall Ideal | 0.9075 | 0.91375 |
+| Recall Premium | 0.9075 | 0.91375 |
+
+Macro-F1 padidėjo 0.62 procentinio punkto, tačiau tai mažiau nei
+vienas standartinis nuokrypis (0.007), todėl pagerėjimas yra nežymus.
+ROC-AUC šiek tiek sumažėjo, rezultatų stabilumas (SD) beveik nepakito.
+
+![SVM CV rezultatų stabilumas](grafikai/svm/cv_boxplot.png)
+
+### 6. Persimokymo analizė
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Mokymo Macro-F1 vidurkis | 0.91829 |
+| Validavimo Macro-F1 vidurkis | 0.91374 |
+| Skirtumas | 0.0046 |
+
+Parinkto modelio mokymo ir validavimo rezultatų skirtumas yra mažas
+(0.46 p.p.), ryškių persimokymo požymių nėra.
+
+![SVM persimokymo analizė](grafikai/svm/persimokymo_analize.png)
+
+### 7. Hiperparametrų įtakos analizė
+
+Keičiamas vienas parametras, kitas paliekamas optimalus.
+Iš pradžių buvo tikrinama iki cost = 100, bet jis buvo tinklelio ribinė reikšmė. Cost analizėje validavimo Macro-F1 kyla nuo 0.877 iki 0.913 ir niekur nesustoja, o SD krenta. Tai nebuvo rastas tikrasis optimumas.
+
+#### 7.1. Baudos parametro (cost) įtaka (gamma = 0.007)
+
+| cost | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Skirtumas | Atraminių vektorių vid. |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.89693 | 0.89278 | 0.01477 | 0.0042 | 929.4 |
+| 5 | 0.90887 | 0.90217 | 0.01514 | 0.0067 | 760.2 |
+| 10 | 0.91272 | 0.90749 | 0.01369 | 0.0052 | 730.2 |
+| 50 | 0.91829 | 0.91374 | 0.00728 | 0.0046 | 663.0 |
+| 100 | 0.91821 | 0.91030 | 0.00875 | 0.0079 | 634.8 |
+| 500 | 0.92111 | 0.90874 | 0.00993 | 0.0124 | 587.8 |
+| 1000 | 0.92284 | 0.90936 | 0.01112 | 0.0135 | 579.2 |
+| 5000 | 0.92622 | 0.90437 | 0.01119 | 0.0219 | 569.0 |
+
+![Cost parametro įtaka](grafikai/svm/cost_itaka.png)
+
+Didinant `cost` nuo 1 iki 50, validavimo Macro-F1 auga (0.893 → 0.914),
+o SD mažėja. Toliau didinant `cost`, validavimo rezultatas nebegerėja
+(0.904–0.910), o mokymo rezultatas toliau auga, todėl skirtumas didėja
+nuo 0.0046 iki 0.0219. Tai silpnas persimokymo požymis esant labai
+dideliam `cost`. Skirtumai tarp `cost` = 50–1000 yra mažesni už SD.
+
+#### 7.2. Branduolio parametro (gamma) įtaka (cost = 50)
+
+| gamma | Mokymo Macro-F1 | Validavimo Macro-F1 | SD | Skirtumas | Atraminių vektorių vid. |
+|---:|---:|---:|---:|---:|---:|
+| 0.001 | 0.90243 | 0.89996 | 0.01571 | 0.0025 | 745.0 |
+| 0.002 | 0.90864 | 0.90623 | 0.01614 | 0.0024 | 723.4 |
+| 0.003 | 0.91256 | 0.90811 | 0.01497 | 0.0045 | 710.0 |
+| 0.005 | 0.91633 | 0.90905 | 0.01123 | 0.0073 | 686.2 |
+| 0.007 | 0.91829 | 0.91374 | 0.00728 | 0.0046 | 663.0 |
+| 0.01 | 0.91923 | 0.91061 | 0.00972 | 0.0086 | 637.0 |
+| 0.0526 | 0.93344 | 0.90500 | 0.01232 | 0.0284 | 587.0 |
+
+![Gamma parametro įtaka](grafikai/svm/gamma_itaka.png)
+
+Esant mažai `gamma` (0.001–0.003) modelis per paprastas, validavimo
+rezultatas žemesnis (≈ 0.900–0.908). Geriausias rezultatas gaunamas ties
+`gamma = 0.007`. Didėjant `gamma`, mokymo Macro-F1 auga, o validavimo
+mažėja, todėl skirtumas didėja iki 0.0284 (`gamma = 0.0526`).
+Ankstesnėje paieškoje didesnės `gamma` (0.1 ir 0.5) davė stiprų
+persimokymą (skirtumas 0.058 ir 0.142), todėl jos iš tinklelio pašalintos.
+
+#### 7.3. Atraminių vektorių analizė
+
+Parinkto modelio atraminiai vektoriai sudaro 26.0 % mokymo imties
+(vidutiniškai 663 objektai). Jų dalis mažėja didėjant `cost` (nuo 929
+iki 569) ir didėjant `gamma` (nuo 745 iki 587). Mažiau atraminių
+vektorių reiškia griežtesnę ribą, kuri labiau prisitaiko prie mokymo
+duomenų.
+
+![Atraminių vektorių dalis](grafikai/svm/atraminiai_vektoriai.png)
+
+#### 7.4. Hiperparametrų įtakos apibendrinimas
+
+| Parametras | Pastebėta įtaka |
+|---|---|
+| cost | Didėjant iki ≈ 50 validavimo rezultatas gerėja ir SD mažėja, toliau rezultatas nebegerėja, o mokymo ir validavimo skirtumas didėja |
+| gamma | Didžiausia įtaka persimokymui: didelės reikšmės didina skirtumą tarp mokymo ir validavimo rezultatų, per mažos – nepakankamai išmoko |
+
+### 8. Branduolių palyginimas
+
+Palyginti keturi branduoliai su standartiniais parametrais
+(`cost = 1`, `gamma = 1/19`), 5 dalių CV.
+
+| Branduolys | Macro-F1 | SD | Balanced Accuracy | ROC-AUC |
+|---|---:|---:|---:|---:|
+| radial (RBF) | 0.90750 | 0.00702 | 0.90750 | 0.96075 |
+| polynomial | 0.89990 | 0.01848 | 0.90000 | 0.94031 |
+| linear | 0.89684 | 0.01608 | 0.89687 | 0.95006 |
+| sigmoid | 0.74553 | 0.00586 | 0.74562 | 0.78947 |
+
+![SVM branduolių palyginimas](grafikai/svm/branduoliu_palyginimas.png)
+
+RBF davė geriausią Macro-F1 ir ROC-AUC bei mažiausią SD tarp trijų
+tinkamų branduolių, todėl jis pasirinktas. Tiesinis branduolys
+atsilieka apie 1 p.p., tad klasės yra beveik tiesiškai atskiriamos.
+Sigmoid branduolys pasirodė gerokai prasčiau. Palyginimas atliktas be
+parametrų derinimo, todėl yra apytikslis.
+
+### 9. Galutinis modelis ir testavimas
+
+Apdorojimo parametrai iš naujo nustatyti visoje mokymo imtyje,
+modelis (`cost = 50`, `gamma = 0.007`) išmokytas su visa mokymo imtimi
+ir vieną kartą įvertintas testavimo imtyje (800 objektų).
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Accuracy | 0.92125 |
+| Macro-F1 | 0.92124 |
+| Balanced Accuracy | 0.92125 |
+| ROC-AUC | 0.9628 |
+| PR-AUC (Premium) | 0.9593 |
+
+| Klasė | Preciziškumas | Jautrumas | F1 | Objektų skaičius |
+|---|---:|---:|---:|---:|
+| Ideal | 0.91400 | 0.9300 | 0.92193 | 400 |
+| Premium | 0.92875 | 0.9125 | 0.92055 | 400 |
+
+Klaidų matrica:
+
+| Tikroji \ Prognozuota | Ideal | Premium |
+|---|---:|---:|
+| Ideal | 372 | 28 |
+| Premium | 35 | 365 |
+
+Testavimo Macro-F1 (0.9212) yra apie 0.75 p.p. aukštesnis už CV
+vidurkį (0.9137), t. y. maždaug vieno CV SD dydžio skirtumas. Tai
+atitinka atsitiktinį imties svyravimą. Ideal klasė atpažįstama šiek
+tiek geriau (jautrumas 93.00 % prieš 91.25 %), tai atitinka ir CV
+rezultatus.
+
+![ROC kreivė](grafikai/svm/roc_kreive.png)
+
+![PR kreivė](grafikai/svm/pr_kreive.png)
+
+### 10. Klaidų analizė
+
+Testavimo imtyje klaidingai klasifikuota 63 objektai (7.88 %): 28
+Ideal klasės objektai priskirti Premium ir 35 Premium klasės objektai
+priskirti Ideal. Žemiau – 10 klaidų, kuriose modelis buvo
+pasitikintis labiausiai.
+
+| ID | Tikroji | Prognozė | P(Premium) | carat | table | depth | price |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 1206 | Ideal | Premium | 0.9998 | 0.31 | 60 | 59.5 | 749 |
+| 1422 | Ideal | Premium | 0.9996 | 0.71 | 60 | 61.5 | 2432 |
+| 2222 | Premium | Ideal | 0.0046 | 1.11 | 54 | 62.0 | 13405 |
+| 3985 | Ideal | Premium | 0.9948 | 0.50 | 59 | 60.6 | 1655 |
+| 2118 | Premium | Ideal | 0.0097 | 0.40 | 54 | 62.2 | 1323 |
+| 3576 | Premium | Ideal | 0.0120 | 0.32 | 54 | 62.7 | 648 |
+| 1841 | Ideal | Premium | 0.9865 | 0.71 | 59 | 62.3 | 2233 |
+| 2626 | Ideal | Premium | 0.9847 | 0.64 | 59 | 60.7 | 2224 |
+| 346 | Premium | Ideal | 0.0195 | 0.32 | 55 | 62.1 | 828 |
+| 1720 | Ideal | Premium | 0.9774 | 0.80 | 59 | 60.7 | 3010 |
+
+Pastebėjimai (tik šiai dešimčiai klaidų):
+
+- Šeši Ideal objektai, klaidingai priskirti Premium, turi aukštą
+  `table` (59–60), o keturi Premium objektai, klaidingai priskirti
+  Ideal, – žemą (54–55). Požymis `table` yra informatyviausias (vieno
+  požymio ROC-AUC = 0.9306, `table_depth_ratio` – 0.9059), todėl
+  objektai su kitai klasei būdinga `table` reikšme gauna klaidingą
+  prognozę. Tai galima priežastis, o ne įrodytas faktas, nes
+  išanalizuota tik dalis klaidų.
+- Modelis klysta labai užtikrintai (tikimybės > 0.97 arba < 0.02), taigi
+  tai ne ribiniai atvejai, o neįprasti savo klasės objektai.
+- Klaidų pasiskirstymas tarp klasių yra panašus (28 ir 35), todėl
+  sistemingo palinkimo į vieną klasę nėra.
+
+### 11. Tarpinės išvados
+
+1. Ištirtos 56 SVM (RBF) hiperparametrų kombinacijos, iš viso atlikta
+   280 modelių mokymų.
+2. Parinkta kombinacija: `cost = 50`, `gamma = 0.007`, optimumas yra
+   tinklelio viduje.
+3. Derinimas padidino Macro-F1 tik 0.62 p.p. (mažiau nei vienas SD),
+   o ROC-AUC nepagerėjo, todėl standartiniai parametrai jau buvo
+   tinkami. Keli deriniai davė beveik tokį patį rezultatą.
+4. Persimokymo požymių parinktam modeliui nenustatyta (skirtumas
+   0.46 p.p.), tačiau didelė `gamma` ir labai didelis `cost` didina
+   mokymo ir validavimo skirtumą.
+5. RBF branduolys buvo geriausias iš tirtų, tiesinis atsilieka apie
+   1 p.p.
+6. Testavimo imtyje pasiektas Macro-F1 0.9212, ROC-AUC 0.9628, abi
+   klasės atpažįstamos panašiai.
+7. Tarp pasitikinčiausių klaidų dažnos neįprastos `table` reikšmės.
+
+**Ribotumai:**
+
+- Skirtumai tarp geriausių derinių yra mažesni už SD, todėl dalis
+  derinių statistiškai nesiskiria.
+- Parinkto derinio CV rezultatas yra šiek tiek optimistiškas, nes jis
+  parinktas kaip geriausias iš 56 derinių.
+- Branduolių palyginimas atliktas be parametrų derinimo.
+- Klaidų priežastys vertintos tik pagal 10 pasitikinčiausių klaidų.
+- Klaidingų reikšmių atkūrimas pagal originalią `diamonds` bazę
+  naudoja ir klasės žymę, todėl galimas duomenų nutekėjimas.
+
+### 12. Sugeneruoti failai
+
+Rezultatai saugomi aplanke `rezultatai/svm/`.
+
+| Failas | Turinys |
+|---|---|
+| `parametru_tinklelis.csv` | 56 hiperparametrų kombinacijos |
+| `cv_visi_rezultatai.csv` | 280 modelių CV rezultatų |
+| `cv_suvestine.csv` | Visų kombinacijų apibendrinti rezultatai |
+| `geriausi_parametrai.csv` | Parinkta kombinacija |
+| `modeliu_palyginimas.csv` | Pradinio ir parinkto modelio palyginimas |
+| `persimokymo_analize.csv` | Mokymo ir validavimo Macro-F1 |
+| `cost_itaka.csv`, `gamma_itaka.csv` | Atskirų parametrų įtakos analizė |
+| `branduoliu_palyginimas.csv` | Branduolių palyginimas |
+| `vienodai_geros_kombinacijos.csv` | Vienodai gerų kombinacijų analizė |
+| `testavimas_bendri.csv`, `testavimas_klasiu.csv` | Testavimo rodikliai |
+| `klaidu_matrica.csv`, `auc.csv` | Klaidų matrica, ROC-AUC ir PR-AUC |
+| `klaidingi_objektai.csv` | Klaidingai klasifikuoti objektai |
+
+Grafikai saugomi aplanke `grafikai/svm/`: `persimokymo_analize.png`,
+`sildymo_zemelapis.png`, `cost_itaka.png`, `gamma_itaka.png`,
+`atraminiai_vektoriai.png`, `branduoliu_palyginimas.png`,
+`cv_boxplot.png`, `roc_kreive.png`, `pr_kreive.png`.
