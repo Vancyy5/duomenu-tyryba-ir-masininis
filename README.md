@@ -1,7 +1,9 @@
 # A02 deimantų klasifikavimas
 
-Šiame projekte atliekamas daugiamačių duomenų(A02 aibės) klasifikavimas. Šis darbas pradedamas su po pirminio apdorojimo sutvarkyta duomenų aibe.
-Naudojome antrojo darbo **C duomenų aibę**, sudarytą iš `A02.csv`. Duomenų paruošimas išlaikytas toks pat kaip antrajame darbe, kad rezultatai būtų palyginami.
+Šiame projekte klasifikuojami A02 duomenų aibės deimantai,
+prognozuojant Ideal ir Premium klases. Naudojami 4000 objektų
+ir 19 skaitinių požymių. Duomenys ruošiami pagal bendrą
+grupės protokolą.
 
 - Sutvarkytos neteisingos ir trūkstamos reikšmės.
 - Apskaičiuoti išvestiniai požymiai.
@@ -17,7 +19,8 @@ A02 duomenys aprašo realius apvaliai šlifuotus deimantus.
 - Klasės: **Ideal** ir **Premium**
 
 
-Klasės subalansuotos: 2000 Ideal ir 2000 Premium (imb = 1, minority = 100 %)
+Klasės subalansuotos: po 2000 Ideal ir Premium objektų.
+Klasių dydžių santykis yra 1, mažumos klasės dalis – 50 %.
 
 Bazinė duomenų aibė: `ggplot2::diamonds`.
 
@@ -579,8 +582,17 @@ Visos 70 kombinacijų išsaugotos faile
 ### 1. Tyrimo metodika
 
 Atsitiktinis miškas tiriamas naudojant R paketą `randomForest`.
+Kiekvienas medis mokomas iš atsitiktinės mokymo objektų imties,
+sudarytos su grąžinimu. Kiekviename mazgo dalijime geriausias
+požymis parenkamas iš atsitiktinai atrinktų požymių kandidatų.
+Testuojant mišką, Premium įvertis gaunamas kaip už šią klasę
+balsavusių medžių dalis; klasė nustatoma taikant 0,5 slenkstį.
+
 Naudojami tie patys 19 požymių, duomenų paruošimas, mokymo ir
 testavimo indeksai bei CV dalys kaip bendrame grupės tyrime.
+Medžių metodams normavimas paprastai nebūtinas; šiame tyrime
+jis išlaikytas dėl bendro grupės protokolo. Normavimo parametrai
+apskaičiuojami tik atitinkamoje mokymo dalyje.
 
 - Duomenų aibė: 4000 deimantų, po 2000 Ideal ir Premium.
 - Mokymo imtis: 3200 objektų.
@@ -956,6 +968,26 @@ testavimą ir išsaugo lenteles bei grafikus.
 - R versija ir aplinkos informacija: `rezultatai/random_forest/sessionInfo.txt`.
 - Parinkti parametrai: `rezultatai/random_forest/geriausi_parametrai.csv`.
 - Galutinis modelis ir jo duomenų apdorojimo parametrai: `rezultatai/random_forest/galutinis_modelis.rds`.
+
+Vykdymui reikalingi `A02.csv`, `vykdymas.R` ir
+`random_forest.R` projekto pagrindiniame aplanke. Naudotų paketų
+ir R versijos nurodytos aukščiau pateiktuose versijų failuose.
+
+Jei paketai dar neįdiegti, prieš vykdymą juos galima įdiegti:
+
+```r
+install.packages(c(
+  "randomForest", "dplyr", "ggplot2", "pROC",
+  "class", "e1071", "rpart"
+))
+```
+
+Ši komanda įdiegia prieinamas paketų versijas; tiksliai atkuriant
+aplinką jas reikia sulyginti su išsaugota versijų lentele.
+
+Paleidus visą skriptą iš naujo atliekama ir CV parametrų paieška,
+o rezultatų failai perrašomi. Tik papildomiems grafikams atnaujinti
+pakanka vykdyti 17–19 kodo skyrius, naudojančius išsaugotus CSV.
 
 Rezultatų lentelės saugomos `rezultatai/random_forest/`,
 grafikai – `grafikai/random_forest/`.
