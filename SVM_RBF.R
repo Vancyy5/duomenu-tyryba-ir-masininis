@@ -266,7 +266,7 @@ write.csv(svm_persimokymas, "rezultatai/svm/persimokymo_analize.csv",
 # 8.2. HIPERPARAMETRŲ ŠILUMOS ŽEMĖLAPIS (cost x gamma) --------
 
 g_sildymas <- ggplot(svm_suvestine,
-                     aes(x = factor(gamma), y = factor(cost),
+                     aes(x = factor(signif(gamma, 3)), y = factor(cost),
                          fill = macro_F1_vid)) +
   geom_tile(color = "white") +
   geom_text(aes(label = sprintf("%.3f", macro_F1_vid)), size = 3) +
@@ -291,7 +291,8 @@ svm_parametro_analize <- function(parametras, kitas, pavadinimas) {
     arrange(.data[[parametras]])
   
   grafikas <- ggplot(duomenys,
-                     aes(x = factor(.data[[parametras]]), group = 1)) +
+                     aes(x = factor(signif(.data[[parametras]], 3)),
+                         group = 1)) +
     geom_errorbar(aes(ymin = macro_F1_vid - macro_F1_sd,
                       ymax = macro_F1_vid + macro_F1_sd),
                   width = 0.12, color = "#2E8B57") +
@@ -347,7 +348,7 @@ g_gamma <- svm_parametro_analize("gamma", "cost", "Branduolio parametro (gamma)"
 
 # Atraminių vektorių dalis pagal gamma, skirtingiems cost
 g_sv <- ggplot(svm_suvestine,
-               aes(x = factor(gamma), y = atraminiai_dalis_vid,
+               aes(x = factor(signif(gamma, 3)), y = atraminiai_dalis_vid,
                    color = factor(cost), group = factor(cost))) +
   geom_line(linewidth = 0.8) +
   geom_point(size = 2) +

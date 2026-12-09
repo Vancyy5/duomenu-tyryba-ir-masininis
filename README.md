@@ -1113,6 +1113,13 @@ optimumas yra tinklelio viduje.
 
 ![Hiperparametrų šilumos žemėlapis](grafikai/svm/sildymo_zemelapis.png)
 
+Šilumos žemėlapyje geriausi deriniai (Macro-F1 ≈ 0.911–0.914) sudaro
+įstrižą juostą: didesnį `cost` atitinka mažesnė `gamma`. Kampuose,
+kur abu parametrai kartu maži (`cost = 1`, `gamma = 0.001`: 0.886) arba kartu
+dideli (`cost = 5000`, `gamma = 0.0526`: 0.878), rezultatai prasčiausi.
+Prie didelės `gamma` (0.0526) tinka tik mažas `cost` (5–10: 0.909–0.910),
+o prie mažos `gamma` (0.001–0.003) reikia didelio `cost`.
+
 ### 5. Pradinio ir parinkto modelio palyginimas (CV)
 
 | Rodiklis | Pradinis | Parinktas |
@@ -1145,6 +1152,12 @@ Parinkto modelio mokymo ir validavimo rezultatų skirtumas yra mažas
 
 ![SVM persimokymo analizė](grafikai/svm/persimokymo_analize.png)
 
+Mokymo ir validavimo kreivės kertasi (2 ir 4 dalyse validavimo rezultatas
+net aukštesnis už mokymo), o didžiausias skirtumas yra 1 dalyje (mokymo
+≈ 0.921, validavimo ≈ 0.902). Ta pati 1 dalis turi žemiausią validavimo
+rezultatą ir pradiniam modeliui (0.895), todėl ji galimai yra sudėtingesnė
+nei kitos dalys.
+
 ### 7. Hiperparametrų įtakos analizė
 
 Keičiamas vienas parametras, kitas paliekamas optimalus.
@@ -1164,6 +1177,11 @@ Iš pradžių buvo tikrinama iki cost = 100, bet jis buvo tinklelio ribinė reik
 | 5000 | 0.92622 | 0.90437 | 0.01119 | 0.0219 | 569.0 |
 
 ![Cost parametro įtaka](grafikai/svm/cost_itaka.png)
+
+Grafike matyti, kad paklaidų juostos (± SD) tarp visų `cost` reikšmių
+persidengia, todėl skirtumai tarp jų statistiškai neryškūs. Pastebimai
+žemesnis vidurkis tik ties `cost = 1`, o nuo `cost = 50` validavimo
+rezultatas nebegerėja.
 
 Didinant `cost` nuo 1 iki 50, validavimo Macro-F1 auga (0.893 → 0.914),
 o SD mažėja. Toliau didinant `cost`, validavimo rezultatas nebegerėja
@@ -1185,6 +1203,10 @@ dideliam `cost`. Skirtumai tarp `cost` = 50–1000 yra mažesni už SD.
 
 ![Gamma parametro įtaka](grafikai/svm/gamma_itaka.png)
 
+Paklaidų juostos tarp `gamma` = 0.001–0.0526 taip pat persidengia, todėl
+nors maksimumas ties 0.007 yra ryškus, jo pranašumas prieš gretimas
+reikšmes mažesnis už SD.
+
 Esant mažai `gamma` (0.001–0.003) modelis per paprastas, validavimo
 rezultatas žemesnis (≈ 0.900–0.908). Geriausias rezultatas gaunamas ties
 `gamma = 0.007`. Didėjant `gamma`, mokymo Macro-F1 auga, o validavimo
@@ -1201,6 +1223,11 @@ vektorių reiškia griežtesnę ribą, kuri labiau prisitaiko prie mokymo
 duomenų.
 
 ![Atraminių vektorių dalis](grafikai/svm/atraminiai_vektoriai.png)
+
+Atraminių vektorių dalis mažėja nuo ≈ 0.52 (`cost = 1`, `gamma = 0.001`) iki
+≈ 0.21 (`cost = 5000`, `gamma = 0.0526`). Kuo didesnis `cost`, tuo
+mažiau skiriasi skirtingų `gamma` kreivės (esant `cost` ≥ 500, dalis
+svyruoja tik apie 0.21–0.27).
 
 #### 7.4. Hiperparametrų įtakos apibendrinimas
 
@@ -1222,6 +1249,10 @@ Palyginti keturi branduoliai su standartiniais parametrais
 | sigmoid | 0.74553 | 0.00586 | 0.74562 | 0.78947 |
 
 ![SVM branduolių palyginimas](grafikai/svm/branduoliu_palyginimas.png)
+
+Grafike matyti, kad `linear` ir `polynomial` branduolių rezultatus
+pablogina po vieną žemą CV dalies reikšmę (≈ 0.87), todėl jų SD didesnis
+(0.016–0.018), o RBF rezultatai tarp dalių stabilesni (SD = 0.007).
 
 RBF davė geriausią Macro-F1 ir ROC-AUC bei mažiausią SD tarp trijų
 tinkamų branduolių, todėl jis pasirinktas. Tiesinis branduolys
@@ -1264,6 +1295,13 @@ rezultatus.
 ![ROC kreivė](grafikai/svm/roc_kreive.png)
 
 ![PR kreivė](grafikai/svm/pr_kreive.png)
+
+ROC kreivė staigiai kyla: ties FPR ≈ 0.07 jautrumas jau siekia apie 0.92.
+PR kreivėje preciziškumas išlieka ≈ 0.96–0.98 iki maždaug 0.85 jautrumo,
+o paskutiniame ruože (jautrumas > 0.9) krenta. Kreivės pabaiga ties 0.5
+atitinka atsitiktinio spėjimo lygį subalansuotoje aibėje (50 % Premium
+objektų). Taigi modelis labai tiksliai atpažįsta daugumą Premium objektų,
+o klaidos susitelkia ties sunkiausiai atskiriamais atvejais.
 
 ### 10. Klaidų analizė
 
