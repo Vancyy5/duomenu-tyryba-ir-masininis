@@ -115,13 +115,13 @@ rf_cv_duomenys <- vector("list", K_CV)
 rf_cv_apdorojimas <- vector("list", K_CV)
 
 for (f in seq_len(K_CV)) {
-  
+
   rf_tr <- which(fold_m != f)
   rf_va <- which(fold_m == f)
-  
+
   # Apdorojimas išmokomas tik šios dalies mokymo imtyje
   rf_ap <- mokyti_grandine(mokymas[rf_tr, ])
-  
+
   rf_cv_duomenys[[f]] <- list(
     Xtr = rf_ap$Xtr,
     ytr = mokymas$class[rf_tr][rf_ap$keep],
@@ -129,9 +129,9 @@ for (f in seq_len(K_CV)) {
     yva = mokymas$class[rf_va],
     id_va = mokymas$id[rf_va]
   )
-  
+
   rf_d <- rf_cv_duomenys[[f]]
-  
+
   stopifnot(
     all(is.finite(rf_d$Xtr)),
     all(is.finite(rf_d$Xva)),
@@ -141,7 +141,7 @@ for (f in seq_len(K_CV)) {
     all(table(rf_d$yva) == 320L),
     !any(rf_d$id_va %in% duom$id[test_idx])
   )
-  
+
   rf_cv_apdorojimas[[f]] <- data.frame(
     dalis = f,
     mokymo_pries = length(rf_tr),
@@ -171,17 +171,17 @@ rf_eilute <- 1L
 rf_pradzia <- Sys.time()
 
 for (i in seq_len(nrow(rf_grid))) {
-  
+
   rf_param <- rf_grid[i, ]
-  
+
   for (f in seq_len(K_CV)) {
-    
+
     rf_d <- rf_cv_duomenys[[f]]
-    
+
     set.seed(SEED)
-    
+
     rf_laikas <- system.time({
-      
+
       # Naujas modelis kiekvienam deriniui ir CV daliai
       rf_modelis <- randomForest::randomForest(
         x = as.data.frame(rf_d$Xtr),
@@ -191,24 +191,24 @@ for (i in seq_len(nrow(rf_grid))) {
         nodesize = rf_param$nodesize,
         importance = FALSE
       )
-      
+
       rf_prob_tr <- predict(
         rf_modelis,
         as.data.frame(rf_d$Xtr),
         type = "prob"
       )[, "Premium"]
-      
+
       rf_prob_va <- predict(
         rf_modelis,
         as.data.frame(rf_d$Xva),
         type = "prob"
       )[, "Premium"]
-      
+
     })[["elapsed"]]
-    
+
     rf_met_tr <- metrikos(rf_d$ytr, rf_prob_tr)
     rf_met_va <- metrikos(rf_d$yva, rf_prob_va)
-    
+
     rf_cv_rezultatai[[rf_eilute]] <- data.frame(
       kombinacija = rf_param$kombinacija,
       ntree = rf_param$ntree,
@@ -220,10 +220,10 @@ for (i in seq_len(nrow(rf_grid))) {
       t(rf_met_va),
       laikas_s = rf_laikas
     )
-    
+
     rf_eilute <- rf_eilute + 1L
   }
-  
+
   cat(
     "Atlikta:", i, "/", nrow(rf_grid),
     "|", round(100 * i / nrow(rf_grid), 1), "%\n"
@@ -853,12 +853,12 @@ rf_Xtrain_vienetais <- sweep(
 
 rf_klasiu_profiliai <- bind_rows(lapply(KLASES, function(k) {
   bind_rows(lapply(rf_interpretavimo_pozymiai, function(v) {
-    
+
     rf_q <- quantile(
       rf_Xtrain_vienetais[rf_ytrain == k, v],
       probs = c(0.25, 0.5, 0.75)
     )
-    
+
     data.frame(
       klase = k,
       pozymis = v,
@@ -1052,3 +1052,348 @@ write.csv(
 )
 
 print(rf_versijos, row.names = FALSE)
+
+
+
+
+
+# 17. Mokymo ir validavimo rezultatų palyginimas
+
+rf_cv_issaugoti <- read.csv(
+  "rezultatai/random_forest/cv_visi_rezultatai.csv"
+)
+
+rf_parinkti_parametrai <- read.csv(
+  "rezultatai/random_forest/geriausi_parametrai.csv"
+)
+
+rf_persimokymas <- rf_cv_issaugoti %>%
+  filter(
+    kombinacija == rf_parinkti_parametrai$kombinacija
+  ) %>%
+  arrange(dalis) %>%
+  select(dalis, macro_F1_train, macro_F1) %>%
+  mutate(skirtumas = macro_F1_train - macro_F1)
+
+stopifnot(
+  nrow(rf_persimokymas) == 5L,
+  all(is.finite(as.matrix(rf_persimokymas)))
+)
+
+write.csv(
+  rf_persimokymas,
+  "rezultatai/random_forest/persimokymo_analize.csv",
+  row.names = FALSE
+)
+
+rf_persimokymas_grafikui <- bind_rows(
+  data.frame(
+    dalis = rf_persimokymas$dalis,
+    imtis = "Mokymo",
+    macro_F1 = rf_persimokymas$macro_F1_train
+  ),
+  data.frame(
+    dalis = rf_persimokymas$dalis,
+    imtis = "Validavimo",
+    macro_F1 = rf_persimokymas$macro_F1
+  )
+)
+
+g_rf_persimokymas <- ggplot(
+  rf_persimokymas_grafikui,
+  aes(
+    x = dalis,
+    y = macro_F1,
+    color = imtis,
+    group = imtis
+  )
+) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = 1:5) +
+  scale_color_manual(
+    values = c(
+      "Mokymo" = "#D65E92",
+      "Validavimo" = "#2878B5"
+    )
+  ) +
+  labs(
+    title = "Atsitiktinio miško mokymo ir validavimo rezultatai",
+    subtitle = "Parinktas modelis: ntree = 1000, mtry = 2, nodesize = 15",
+    x = "CV dalis",
+    y = "Macro-F1",
+    color = "Imtis"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(g_rf_persimokymas)
+
+ggsave(
+  "grafikai/random_forest/persimokymo_analize.png",
+  g_rf_persimokymas,
+  width = 8,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
+
+print(rf_persimokymas, row.names = FALSE, digits = 6)
+
+cat(
+  "\nVidutinis mokymo ir validavimo skirtumas:",
+  mean(rf_persimokymas$skirtumas),
+  "\n"
+)
+
+
+
+
+
+# 18. Atskirų hiperparametrų įtakos analizė
+# Naudojami išsaugoti CV rezultatai. Modeliai nemokomi.
+
+rf_itakos_cv <- read.csv(
+  "rezultatai/random_forest/cv_visi_rezultatai.csv"
+)
+
+rf_itakos_best <- read.csv(
+  "rezultatai/random_forest/geriausi_parametrai.csv"
+)
+
+stopifnot(nrow(rf_itakos_best) == 1L)
+
+rf_parametru_itaka <- bind_rows(lapply(
+  c("ntree", "mtry", "nodesize"),
+  function(p) {
+
+    kiti <- setdiff(c("ntree", "mtry", "nodesize"), p)
+    atranka <- rep(TRUE, nrow(rf_itakos_cv))
+
+    for (q in kiti) {
+      atranka <- atranka &
+        rf_itakos_cv[[q]] == rf_itakos_best[[q]][1]
+    }
+
+    rf_itakos_cv[atranka, ] %>%
+      group_by(reiksme = .data[[p]]) %>%
+      summarise(
+        CV_daliu = n(),
+        mokymo_F1 = mean(macro_F1_train),
+        validavimo_F1 = mean(macro_F1),
+        SD = sd(macro_F1),
+        .groups = "drop"
+      ) %>%
+      mutate(
+        parametras = p,
+        skirtumas = mokymo_F1 - validavimo_F1,
+        pasirinkta = reiksme == rf_itakos_best[[p]][1]
+      )
+  }
+))
+
+stopifnot(
+  nrow(rf_parametru_itaka) == 10L,
+  all(rf_parametru_itaka$CV_daliu == 5L)
+)
+
+write.csv(
+  rf_parametru_itaka,
+  "rezultatai/random_forest/parametru_itaka.csv",
+  row.names = FALSE
+)
+
+rf_itaka_grafikui <- bind_rows(
+  rf_parametru_itaka %>%
+    mutate(imtis = "Mokymo", F1 = mokymo_F1),
+  rf_parametru_itaka %>%
+    mutate(imtis = "Validavimo", F1 = validavimo_F1)
+)
+
+g_rf_parametru_itaka <- ggplot(
+  rf_itaka_grafikui,
+  aes(
+    x = factor(reiksme),
+    y = F1,
+    color = imtis,
+    group = imtis
+  )
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  geom_errorbar(
+    data = rf_itaka_grafikui %>%
+      filter(imtis == "Validavimo"),
+    aes(ymin = F1 - SD, ymax = F1 + SD),
+    width = 0.12
+  ) +
+  geom_point(
+    data = rf_itaka_grafikui %>%
+      filter(imtis == "Validavimo", pasirinkta),
+    shape = 21,
+    size = 4,
+    stroke = 1,
+    fill = "white",
+    color = "black"
+  ) +
+  facet_wrap(
+    ~parametras,
+    scales = "free_x",
+    nrow = 1
+  ) +
+  scale_color_manual(
+    values = c(
+      "Mokymo" = "#D65E92",
+      "Validavimo" = "#2878B5"
+    )
+  ) +
+  labs(
+    title = "Atsitiktinio miško parametrų įtaka",
+    subtitle = "Keičiamas vienas parametras, kiti paliekami ties pasirinktomis reikšmėmis",
+    x = "Parametro reikšmė",
+    y = "Vidutinis macro-F1",
+    color = "Imtis",
+    caption = paste(
+      "Paklaidos – validavimo ± SD;",
+      "baltas taškas – pasirinkta reikšmė"
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(g_rf_parametru_itaka)
+
+ggsave(
+  "grafikai/random_forest/parametru_itaka.png",
+  g_rf_parametru_itaka,
+  width = 11,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
+
+print(
+  as.data.frame(rf_parametru_itaka),
+  row.names = FALSE,
+  digits = 6
+)
+
+
+
+
+
+# 19. Pradinio ir parinkto modelių kokybės palyginimas
+
+rf_palyg_cv <- read.csv(
+  "rezultatai/random_forest/cv_visi_rezultatai.csv"
+)
+
+rf_palyg_best <- read.csv(
+  "rezultatai/random_forest/geriausi_parametrai.csv"
+)
+
+rf_palyg_duomenys <- bind_rows(
+  rf_palyg_cv %>%
+    filter(ntree == 500, mtry == 4, nodesize == 1) %>%
+    mutate(modelis = "Pradinis"),
+
+  rf_palyg_cv %>%
+    filter(kombinacija == rf_palyg_best$kombinacija[1]) %>%
+    mutate(modelis = "Parinktas")
+)
+
+stopifnot(
+  nrow(rf_palyg_best) == 1L,
+  all(table(rf_palyg_duomenys$modelis) == 5L)
+)
+
+rf_kokybes_palyginimas <- rf_palyg_duomenys %>%
+  group_by(modelis) %>%
+  summarise(
+    macro_F1 = mean(macro_F1),
+    balanced_accuracy = mean(balanced_accuracy),
+    ROC_AUC = mean(ROC_AUC),
+    .groups = "drop"
+  )
+
+write.csv(
+  rf_kokybes_palyginimas,
+  "rezultatai/random_forest/modeliu_kokybes_palyginimas.csv",
+  row.names = FALSE
+)
+
+rf_kokybe_grafikui <- bind_rows(
+  rf_kokybes_palyginimas %>%
+    transmute(modelis, rodiklis = "Macro-F1", reiksme = macro_F1),
+
+  rf_kokybes_palyginimas %>%
+    transmute(
+      modelis,
+      rodiklis = "Balansuotas tikslumas",
+      reiksme = balanced_accuracy
+    ),
+
+  rf_kokybes_palyginimas %>%
+    transmute(modelis, rodiklis = "ROC-AUC", reiksme = ROC_AUC)
+)
+
+rf_kokybe_grafikui$modelis <- factor(
+  rf_kokybe_grafikui$modelis,
+  levels = c("Pradinis", "Parinktas")
+)
+
+rf_kokybe_grafikui$rodiklis <- factor(
+  rf_kokybe_grafikui$rodiklis,
+  levels = c("Macro-F1", "Balansuotas tikslumas", "ROC-AUC")
+)
+
+g_rf_kokybe <- ggplot(
+  rf_kokybe_grafikui,
+  aes(x = rodiklis, y = reiksme, fill = modelis)
+) +
+  geom_col(
+    position = position_dodge(width = 0.8),
+    width = 0.7
+  ) +
+  geom_text(
+    aes(label = sprintf("%.4f", reiksme)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.5,
+    size = 3.5
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Pradinis" = "#9CA3AF",
+      "Parinktas" = "#2878B5"
+    )
+  ) +
+  scale_y_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2),
+    expand = expansion(mult = c(0, 0.06))
+  ) +
+  labs(
+    title = "Pradinio ir parinkto atsitiktinio miško palyginimas",
+    subtitle = "Rodiklių vidurkiai tose pačiose penkiose CV dalyse",
+    x = NULL,
+    y = "CV vidurkis",
+    fill = "Modelis"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(g_rf_kokybe)
+
+ggsave(
+  "grafikai/random_forest/modeliu_kokybes_palyginimas.png",
+  g_rf_kokybe,
+  width = 9,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
+
+print(
+  rf_kokybes_palyginimas,
+  row.names = FALSE,
+  digits = 6
+)

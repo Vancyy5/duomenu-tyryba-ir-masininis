@@ -594,6 +594,10 @@ testavimo indeksai bei CV dalys kaip bendrame grupės tyrime.
 Hiperparametrai parenkami tik mokymo imties CV.
 Galutinė testavimo imtis šiame etape nevertinama.
 
+Bendrame duomenų paruošime išlaikytas ankstesnis klaidingų
+reikšmių atkūrimas naudojant klasių žymes. Tai galimo
+informacijos nutekėjimo šaltinis, todėl į šį ribotumą
+atsižvelgiama interpretuojant rezultatus.
 
 ### 2. Pradinio atsitiktinio miško rezultatai
 
@@ -622,7 +626,6 @@ Rezultatai išsaugoti:
 - `rezultatai/random_forest/pradinio_modelio_cv_dalys.csv`
 - `rezultatai/random_forest/pradinio_modelio_suvestine.csv`
 
-
 ### 3. Hiperparametrų paieška
 
 | Parametras | Paskirtis | Pradinė reikšmė | Tiriamos reikšmės |
@@ -644,7 +647,6 @@ Sutapus vidurkiams, pirmenybė teikiama mažesniam SD,
 tada mažesniam medžių skaičiui, didesniam `nodesize`
 ir mažesniam `mtry`.
 
-
 ### 4. Hiperparametrų tyrimo rezultatai
 
 Atliktas 36 parametrų derinių tyrimas su 5 dalių CV –
@@ -658,18 +660,25 @@ Pagal didžiausią CV macro-F1 vidurkį pasirinktas
 | CV macro-F1 | 0,911856 | 0,912794 |
 | CV macro-F1 SD | 0,012404 | 0,012581 |
 | CV tikslumas | 0,911875 | 0,912813 |
+| CV balansuotas tikslumas | 0,911875 | 0,912813 |
 | CV ROC-AUC | 0,970319 | 0,967036 |
 | Mokymo macro-F1 | 1,000000 | 0,950710 |
 | Mokymo ir validavimo macro-F1 skirtumas | 0,088144 | 0,037916 |
 
-Macro-F1 padidėjo apie 0,094 procentinio punkto, tačiau
-ROC-AUC sumažėjo. Todėl parinktas modelis nepagerino
-visų rodiklių.
+![Pradinio ir parinkto modelių kokybės palyginimas](grafikai/random_forest/modeliu_kokybes_palyginimas.png)
 
-Parinkto modelio mokymo ir validavimo rezultatų
-skirtumas sumažėjo nuo 8,81 iki 3,79 procentinio punkto.
-Tai rodo mažesnį prisitaikymą prie mokymo objektų,
-tačiau savaime neįrodo, kad persimokymo visiškai nėra.
+CV macro-F1 padidėjo apie 0,094 procentinio punkto,
+balansuotas tikslumas taip pat pagerėjo nežymiai,
+o ROC-AUC sumažėjo. Todėl parametrų derinimas nepagerino
+visų rodiklių. Modelis pasirinktas pagal pagrindinį
+atrankos kriterijų – CV macro-F1 vidurkį.
+
+![Pradinio ir parinkto atsitiktinio miško CV rezultatų palyginimas](grafikai/random_forest/cv_modeliu_palyginimas.png)
+
+Pradinio ir parinkto modelių CV macro-F1 standartiniai
+nuokrypiai buvo panašūs: atitinkamai 0,012404 ir 0,012581.
+Todėl pagal šias penkias CV dalis rezultatų stabilumo
+pagerėjimo nenustatyta.
 
 26-ojo derinio su 500 medžių macro-F1 buvo beveik toks
 pats (0,912791), o SD mažesnis (0,009217). Pasirinktas
@@ -679,12 +688,72 @@ CV vidurkio kriterijų; aiškaus pranašumo prieš
 
 Galutinė testavimo imtis parametrams parinkti nenaudota.
 
+### 5. Persimokymo analizė
 
-![Pradinio ir parinkto atsitiktinio miško CV rezultatų palyginimas](grafikai/random_forest/cv_modeliu_palyginimas.png)
+Analizei naudojami anksčiau atliktos CV parametrų paieškos
+rezultatai. Papildomas modelių mokymas neatliekamas,
+pasirinkti parametrai nekeičiami.
 
-Parinkto modelio vidutinis macro-F1 padidėjo nuo 0,911856 iki 0,912794, tačiau rezultatų sklaida buvo panaši. Taigi parametrų derinimas davė tik nedidelį pagerėjimą.
+![Mokymo ir validavimo rezultatų palyginimas](grafikai/random_forest/persimokymo_analize.png)
 
-### 5. Galutinio modelio testavimas
+Parinkto modelio mokymo macro-F1 vidurkis siekė 0,950710,
+validavimo – 0,912794. Visose penkiose CV dalyse mokymo
+rezultatai buvo geresni už validavimo rezultatus.
+Vidutinis skirtumas sudarė 3,79 procentinio punkto,
+todėl matyti persimokymo požymių.
+
+Palyginti su pradiniu modeliu, vidutinis skirtumas sumažėjo
+nuo 8,81 iki 3,79 procentinio punkto, tačiau validavimo
+macro-F1 pagerėjo tik nežymiai.
+
+### 6. Hiperparametrų įtakos analizė
+
+Analizei naudojami anksčiau atliktos CV parametrų paieškos
+rezultatai. Keičiamas vienas parametras, kitus du fiksuojant:
+`ntree = 1000`, `mtry = 2`, `nodesize = 15`.
+Papildomas modelių mokymas neatliekamas, galutinio modelio
+parametrai nekeičiami.
+
+![Atsitiktinio miško parametrų įtaka](grafikai/random_forest/parametru_itaka.png)
+
+Grafike pateikti mokymo ir validavimo macro-F1 vidurkiai.
+Vertikalios atkarpos žymi validavimo ± SD, balti taškai –
+pasirinktas parametrų reikšmes. SD apibūdina rezultatų
+sklaidą tarp penkių CV dalių, o ne pasikliautinį intervalą.
+
+#### Medžių skaičius – ntree
+
+Padidinus medžių skaičių nuo 200 iki 500, validavimo
+macro-F1 padidėjo nuo 0,910285 iki 0,912791.
+Padidinus iki 1000, rezultatas beveik nepasikeitė
+(0,912794), o SD padidėjo nuo 0,009217 iki 0,012581.
+Todėl aiškaus 1000 medžių pranašumo prieš 500 nenustatyta.
+1000 medžių pasirinkta pagal didžiausio CV vidurkio kriterijų.
+
+#### Požymių kandidatų skaičius – mtry
+
+Didinant mtry nuo 2 iki 19, mokymo macro-F1 padidėjo
+nuo 0,950710 iki 0,967821, tačiau validavimo macro-F1
+sumažėjo nuo 0,912794 iki 0,907147.
+Mokymo ir validavimo skirtumas padidėjo nuo 3,79 iki
+6,07 procentinio punkto. Esant kitiems fiksuotiems
+parametrams, geriausias validavimo vidurkis gautas su mtry = 2.
+
+#### Mazgo dydžio parametras – nodesize
+
+Didinant nodesize nuo 1 iki 15, mokymo macro-F1 sumažėjo
+nuo 1,000000 iki 0,950710, o validavimo macro-F1 padidėjo
+nuo 0,909053 iki 0,912794. Mokymo ir validavimo skirtumas
+sumažėjo nuo 9,09 iki 3,79 procentinio punkto.
+Tai rodo, kad didesnis nodesize ribojo prisitaikymą prie
+mokymo duomenų, tačiau persimokymo požymių visiškai nepašalino.
+
+Šios tendencijos galioja nagrinėtoms parametrų reikšmėms,
+kitus parametrus laikant fiksuotus. Visos paieškos rezultatai
+saugomi `cv_visi_rezultatai.csv`, šios analizės suvestinė –
+`parametru_itaka.csv` aplanke `rezultatai/random_forest/`.
+
+### 7. Galutinio modelio testavimas
 
 Pasirinkus parametrus (`ntree = 1000`, `mtry = 2`,
 `nodesize = 15`), galutinis modelis išmokytas visa mokymo
@@ -700,6 +769,7 @@ objektai dėl išskirčių nešalinti. Naudotas 0,5 slenkstis.
 | Macro-F1 | 0,917467 |
 | Balansuotas tikslumas | 0,917500 |
 | ROC-AUC (Premium – teigiama klasė) | 0,974503 |
+| PR-AUC (trapecijų metodu; Premium) | 0,976452 |
 
 | Klasė | Objektų skaičius | Preciziškumas | Jautrumas | F1 |
 |---|---:|---:|---:|---:|
@@ -714,8 +784,7 @@ preciziškumu.
 Testavimo rezultatai nenaudojami tolesniam parametrų
 ar klasifikavimo slenksčio parinkimui.
 
-
-### 6. Klaidų matrica
+### 8. Klaidų matrica
 
 | Tikroji klasė \ Prognozuota | Ideal | Premium |
 |---|---:|---:|
@@ -727,8 +796,7 @@ Premium objektai dažniau klaidingai priskirti Ideal klasei
 
 ![Atsitiktinio miško klaidų matrica](grafikai/random_forest/klaidu_matrica.png)
 
-
-### 7. ROC ir PR kreivių analizė
+### 9. ROC ir PR kreivių analizė
 
 Kreivės sudarytos pagal galutinio modelio įverčius
 800 objektų testavimo imtyje. Teigiama klasė – Premium.
@@ -748,16 +816,19 @@ trapecijų metodu, vienodus įverčius turinčius objektus
 įtraukiant kartu. Pradinis PR taškas: recall = 0,
 precision = 1.
 
-AUC rezultatai rodo gerą klasių atskyrimą pagal modelio
-įverčius, tačiau nereiškia tokio pat klasifikavimo
-tikslumo su konkrečiu slenksčiu.
+ROC kreivė artėja prie viršutinio kairiojo kampo, o PR
+kreivėje preciziškumas ilgai išlieka aukštas didėjant
+jautrumui. Retos klasės nėra: abi klasės sudaro po 50 %
+testavimo imties. ROC-AUC ir PR-AUC vertina skirtingus
+aspektus, todėl didesnis vienas AUC savaime nereiškia
+pranašumo prieš kitą. Aukštos AUC reikšmės taip pat
+nereiškia tokio pat klasifikavimo tikslumo su 0,5 slenksčiu.
 
 ![ROC kreivė](grafikai/random_forest/ROC_kreive.png)
 
 ![PR kreivė](grafikai/random_forest/PR_kreive.png)
 
-
-### 8. Klaidingai klasifikuotų objektų analizė
+### 10. Klaidingai klasifikuotų objektų analizė
 
 Atrinkti penki didelį prognozuotos klasės įvertį turintys
 klaidų atvejai, įtraukiant abi klaidų kryptis. Jie palyginti
@@ -795,8 +866,7 @@ paaiškinimas, o ne įrodytas kiekvieno sprendimo mechanizmas.
 Penki atrinkti atvejai neapibūdina visų 66 klaidų.
 Modelio parametrai pagal šią analizę nekeičiami.
 
-
-### 9. Požymių svarba
+### 11. Požymių svarba
 
 Požymių svarba įvertinta galutinio miško mokymo duomenimis,
 naudojant OOB permutacijas (`type = 1`, `scale = FALSE`).
@@ -822,8 +892,52 @@ kad jį galima pašalinti nepakeitus rezultatų.
 
 ![Požymių svarba](grafikai/random_forest/pozymiu_svarba.png)
 
+### 12. Atsitiktinio miško tyrimo išvados
 
-### 10. Tyrimo atkūrimas
+1. Ištyrus 36 parametrų derinius su 5 dalių CV (180 modelių
+   mokymų), pasirinkti `ntree = 1000`, `mtry = 2`, `nodesize = 15`.
+   CV macro-F1 padidėjo nuo 0,911856 iki 0,912794, tačiau
+   ROC-AUC sumažėjo nuo 0,970319 iki 0,967036. Parametrų
+   derinimas nepagerino visų kokybės rodiklių, o macro-F1
+   sklaida tarp CV dalių išliko panaši.
+
+2. Palyginus mokymo ir validavimo rezultatus, parinkto modelio
+   macro-F1 vidurkiai siekė 0,950710 ir 0,912794.
+   Jų skirtumas sumažėjo nuo pradinio modelio 8,81 iki
+   3,79 procentinio punkto, tačiau persimokymo požymių išliko.
+
+3. Atskirai įvertinus parametrų įtaką, 500 ir 1000 medžių
+   validavimo macro-F1 buvo beveik vienodas (0,912791 ir
+   0,912794). Kitus parametrus fiksavus, didinant `mtry`
+   nuo 2 iki 19 validavimo macro-F1 sumažėjo nuo 0,912794
+   iki 0,907147, o didinant `nodesize` nuo 1 iki 15 mokymo
+   ir validavimo skirtumas sumažėjo nuo 9,09 iki 3,79
+   procentinio punkto. Šios tendencijos galioja nagrinėtoms
+   parametrų reikšmėms, kitus parametrus laikant fiksuotus.
+
+4. Galutinį modelį įvertinus su visais 800 testavimo objektų,
+   teisingai klasifikuoti 734 objektai (91,75 %).
+   Macro-F1 siekė 0,917467, balansuotas tikslumas – 0,917500,
+   ROC-AUC – 0,974503, PR-AUC trapecijų metodu – 0,976452.
+   Ideal klasės jautrumas buvo 93,75 %, Premium – 89,75 %;
+   klaidų skaičiai atitinkamose klasėse buvo 25 ir 41.
+
+5. OOB permutacijų analizėje svarbiausi buvo `table`
+   ir `table_depth_ratio`: jų svarbos reikšmės siekė
+   atitinkamai 0,191491 ir 0,101662. Mokymo imtyje
+   Ideal klasės `table` mediana buvo 56, Premium – 59.
+   Penkių klaidų analizėje aptikta objektų, kurių proporcijos
+   labiau priminė kitos klasės profilį. Tai galimas pasirinktų
+   klaidų paaiškinimas, o ne įrodytas sprendimų mechanizmas.
+
+6. Rezultatai vertinami atsižvelgiant į bendro duomenų
+   paruošimo ribotumą: ankstesniame klaidingų reikšmių
+   atkūrime naudotos tikrosios klasių žymės. Dėl šio
+   informacijos nutekėjimo šaltinio CV ir testavimo rodikliai
+   gali būti optimistiški; jo poveikio dydis šiame tyrime
+   nenustatytas.
+
+### 13. Tyrimo atkūrimas
 
 Tyrimo kodas pateiktas faile `random_forest.R`.
 Jis paleidžiamas iš projekto pagrindinio aplanko:
@@ -846,35 +960,6 @@ testavimą ir išsaugo lenteles bei grafikus.
 Rezultatų lentelės saugomos `rezultatai/random_forest/`,
 grafikai – `grafikai/random_forest/`.
 
-### 11. Atsitiktinio miško tyrimo išvados
-
-1. Ištyrus 36 parametrų derinius su 5 dalių CV, pasirinkti
-   `ntree = 1000`, `mtry = 2`, `nodesize = 15`.
-   CV macro-F1 padidėjo nuo 0,911856 iki 0,912794.
-   Pagerėjimas buvo nedidelis, o ROC-AUC sumažėjo
-   nuo 0,970319 iki 0,967036.
-
-2. Galutinį modelį įvertinus su 800 testavimo objektų,
-   teisingai klasifikuoti 734 objektai (91,75 %).
-   Macro-F1 siekė 0,917467, balansuotas tikslumas – 0,917500,
-   ROC-AUC – 0,974503, PR-AUC – 0,976452.
-
-3. Ideal klasės jautrumas siekė 93,75 %, Premium – 89,75 %.
-   Premium objektai dažniau klaidingai priskirti Ideal
-   klasei (41 atvejis) nei priešinga kryptimi (25 atvejai).
-
-4. OOB permutacijų analizėje svarbiausi buvo `table`
-   ir `table_depth_ratio`: jų svarbos reikšmės siekė
-   atitinkamai 0,191491 ir 0,101662. Mokymo imtyje
-   Ideal klasės `table` mediana buvo 56, Premium – 59.
-   Penkių klaidų analizė parodė atvejus, kai objekto
-   proporcijos labiau priminė kitos klasės profilį.
-
-5. Rezultatai vertinami atsižvelgiant į bendro duomenų
-   paruošimo ribotumą: ankstesniame klaidingų reikšmių
-   atkūrime naudotos klasių žymės. Todėl šie rodikliai
-   nepatvirtina tokios pačios kokybės naujiems duomenims,
-   kurių klasės iš anksto nežinomos.
 ---
 
 ## SVM
