@@ -1,0 +1,2 @@
+"kombinacija","cost","gamma","macro_F1_train_vid","macro_F1_vid","macro_F1_sd","accuracy_vid","balanced_accuracy_vid","ROC_AUC_vid","recall_Ideal_vid","recall_Premium_vid","atraminiai_vid","atraminiai_dalis_vid","laikas_vid_s","overfitting"
+14,100,0.005,0.918058640363725,0.913430778346421,0.00704622023238799,0.9134375,0.9134375,0.95881640625,0.915625,0.91125,659.8,0.258927828557971,0.652000000000044,0.00462786201730392
