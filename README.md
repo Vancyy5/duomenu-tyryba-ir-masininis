@@ -533,3 +533,42 @@ kombinacijos davė vienodus klasifikavimo rezultatus.
 | `maxdepth_itaka.png` | Maksimalaus medžio gylio įtaka |
 | `minsplit_itaka.png` | Minimalaus dalijamo mazgo dydžio įtaka |
 | `minbucket_itaka.png` | Minimalaus galutinio mazgo dydžio įtaka |
+
+#### 11.6. Vienodai gerų hiperparametrų kombinacijų analizė
+
+Iš 588 tirtų hiperparametrų kombinacijų nustatyta
+70 kombinacijų, pasižyminčių vienodais geriausiais
+atrankos rodikliais.
+
+- Vienodai gerų kombinacijų skaičius: 70.
+- Visų kombinacijų dalis: 11.90 %.
+- Validavimo Macro-F1 vidurkis: 0.914234.
+- Standartinis nuokrypis: 0.011379.
+- Vidutinis medžio lapų skaičius: 2.6.
+
+| Parametras | Vienodai gerų kombinacijų reikšmės |
+|---|---|
+| cp | 0.005 |
+| maxdepth | 5, 7, 10, 15, 30 |
+| minsplit | 10, 20, 30, 50 |
+| minbucket | 3, 5, 7, 10 |
+
+Visose 70 kombinacijų cp reikšmė yra vienoda,
+o kitų parametrų reikšmės skiriasi.
+
+Tai papildomai patvirtina, kad cp parametras
+atlieka svarbiausią vaidmenį tarp geriausių
+tirtų hiperparametrų kombinacijų.
+
+Tolesniam tyrimui pasirinkta kombinacija Nr. 15:
+
+- cp = 0.005;
+- maxdepth = 5;
+- minsplit = 10;
+- minbucket = 3.
+
+Pasirinkta kombinacija nėra vienintelė optimali,
+tačiau atitinka visus nustatytus atrankos kriterijus.
+
+Visos 70 kombinacijų išsaugotos faile
+`rezultatai/decision_tree/vienodai_geros_kombinacijos.csv`.

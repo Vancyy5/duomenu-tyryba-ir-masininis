@@ -770,3 +770,41 @@ g_bucket <- dt_parametro_analize(
   "minbucket",
   "Minimalaus galutinio mazgo dydžio"
 )
+# 10.4. VIENODAI GERŲ KOMBINACIJŲ ANALIZĖ -------------------
+
+dt_vienodai_geri <- dt_suvestine %>%
+  filter(
+    near(macro_F1_vid, dt_geriausias$macro_F1_vid),
+    near(macro_F1_sd, dt_geriausias$macro_F1_sd),
+    near(lapai_vid, dt_geriausias$lapai_vid)
+  )
+
+cat("\nVienodai gerų kombinacijų skaičius:",
+    nrow(dt_vienodai_geri), "\n")
+
+cat("\nProcentinė dalis:",
+    round(
+      nrow(dt_vienodai_geri) / nrow(dt_grid) * 100,
+      2
+    ), "%\n")
+
+print(
+  as.data.frame(
+    dt_vienodai_geri %>%
+      summarise(
+        cp = paste(sort(unique(cp)), collapse = ", "),
+        maxdepth = paste(sort(unique(maxdepth)),
+                         collapse = ", "),
+        minsplit = paste(sort(unique(minsplit)),
+                         collapse = ", "),
+        minbucket = paste(sort(unique(minbucket)),
+                          collapse = ", ")
+      )
+  )
+)
+
+write.csv(
+  dt_vienodai_geri,
+  "rezultatai/decision_tree/vienodai_geros_kombinacijos.csv",
+  row.names = FALSE
+)
