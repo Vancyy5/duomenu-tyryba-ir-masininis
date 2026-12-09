@@ -1,0 +1,2 @@
+"kombinacija","ntree","mtry","nodesize","pradinis","macro_F1_vid","macro_F1_sd","macro_F1_train_vid","accuracy_vid","balanced_accuracy_vid","ROC_AUC_vid","recall_Ideal_vid","recall_Premium_vid","laikas_vid_s","train_val_skirtumas"
+27,1000,2,15,FALSE,0.912793677688546,0.0125812188130812,0.95070976129764,0.9128125,0.9128125,0.9670361328125,0.919375,0.90625,5.80199999999986,0.0379160836090934

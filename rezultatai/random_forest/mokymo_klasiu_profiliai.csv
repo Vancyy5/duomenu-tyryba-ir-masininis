@@ -1,0 +1,13 @@
+"klase","pozymis","Q1","mediana","Q3"
+"Ideal","carat",0.35,0.54,1.01
+"Ideal","price",895,1819,4639.75
+"Ideal","table",55,56,57
+"Ideal","depth",61.3,61.8,62.2
+"Ideal","length_width_ratio",0.992735197646264,0.995379283103869,1.00527939413887
+"Ideal","table_depth_ratio",0.891410048622366,0.907630408076887,0.921052631578947
+"Premium","carat",0.42,0.82,1.2
+"Premium","price",1057,2994,6468
+"Premium","table",58,59,60
+"Premium","depth",60.5,61.5,62.2
+"Premium","length_width_ratio",1.00369003690037,1.00671140939597,1.00939597315436
+"Premium","table_depth_ratio",0.936995153473344,0.957095709570957,0.980392156862745

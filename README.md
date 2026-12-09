@@ -572,3 +572,310 @@ tačiau atitinka visus nustatytus atrankos kriterijus.
 
 Visos 70 kombinacijų išsaugotos faile
 `rezultatai/decision_tree/vienodai_geros_kombinacijos.csv`.
+
+
+
+
+
+
+
+
+## Individualus tyrimas – atsitiktinis miškas (Neda)
+
+### 1. Tyrimo metodika
+
+Atsitiktinis miškas tiriamas naudojant R paketą `randomForest`.
+Naudojami tie patys 19 požymių, duomenų paruošimas, mokymo ir
+testavimo indeksai bei CV dalys kaip bendrame grupės tyrime.
+
+- Duomenų aibė: 4000 deimantų, po 2000 Ideal ir Premium.
+- Mokymo imtis: 3200 objektų.
+- Galutinio testavimo imtis: 800 objektų.
+- Validavimas: 5 dalių stratifikuota kryžminė validacija.
+- Kiekvienoje validavimo dalyje: 640 objektų, po 320 kiekvienos klasės.
+- Atsitiktinė sėkla: 42.
+- Pagrindinis parametrų atrankos rodiklis: macro-F1.
+- Teigiama klasė: Premium; prognozių slenkstis: 0,5.
+
+Hiperparametrai parenkami tik mokymo imties CV.
+Galutinė testavimo imtis šiame etape nevertinama.
+
+
+### 2. Pradinio atsitiktinio miško rezultatai
+
+Pradinis modelis vertintas taikant 5 dalių stratifikuotą
+kryžminę validaciją mokymo imtyje. Naudoti standartiniai
+parametrai: `ntree = 500`, `mtry = 4`, `nodesize = 1`.
+
+| Rodiklis | CV vidurkis | SD |
+|---|---:|---:|
+| Macro-F1 | 0,911856 | 0,012404 |
+| Tikslumas | 0,911875 | 0,012382 |
+| Balansuotas tikslumas | 0,911875 | 0,012382 |
+| ROC-AUC | 0,970319 | 0,005977 |
+| Ideal jautrumas | 0,921250 | 0,006011 |
+| Premium jautrumas | 0,902500 | 0,022686 |
+
+Ideal klasės jautrumas buvo 1,875 procentinio punkto didesnis
+nei Premium. ROC-AUC rodo klasių atskyrimą pagal modelio
+įverčius, o macro-F1 vertina prognozes su pasirinktu 0,5
+slenksčiu, todėl šių rodiklių reikšmės neprivalo sutapti.
+
+Tai pradinio modelio CV rezultatai. Galutinė testavimo
+imtis dar nevertinta.
+
+Rezultatai išsaugoti:
+- `rezultatai/random_forest/pradinio_modelio_cv_dalys.csv`
+- `rezultatai/random_forest/pradinio_modelio_suvestine.csv`
+
+
+
+
+### 3. Hiperparametrų paieška
+
+| Parametras | Paskirtis | Pradinė reikšmė | Tiriamos reikšmės |
+|---|---|---:|---|
+| `ntree` | Medžių skaičius | 500 | 200, 500, 1000 |
+| `mtry` | Atsitiktinai atrenkamų požymių kandidatų skaičius kiekviename dalijime | 4 | 2, 4, 8, 19 |
+| `nodesize` | Minimalus galutinio mazgo dydis | 1 | 1, 5, 15 |
+
+Tikrinamas mažesnis ir didesnis medžių skaičius bei skirtingas
+medžių sudėtingumas. Kai `mtry = 19`, kiekviename dalijime
+svarstomi visi požymiai.
+
+Sudaryti 36 parametrų deriniai. Kiekvienas vertinamas tomis
+pačiomis 5 CV dalimis, todėl numatyta 180 modelių mokymų.
+Standartinis parametrų derinys taip pat įtrauktas į paiešką.
+
+Parametrai parenkami pagal didžiausią CV macro-F1 vidurkį.
+Sutapus vidurkiams, pirmenybė teikiama mažesniam SD,
+tada mažesniam medžių skaičiui, didesniam `nodesize`
+ir mažesniam `mtry`.
+
+
+
+### 4. Hiperparametrų tyrimo rezultatai
+
+Atliktas 36 parametrų derinių tyrimas su 5 dalių CV –
+iš viso 180 modelių mokymų. Tyrimas truko apie 9,94 min.
+
+Pagal didžiausią CV macro-F1 vidurkį pasirinktas
+27-asis derinys: `ntree = 1000`, `mtry = 2`, `nodesize = 15`.
+
+| Rodiklis | Pradinis modelis | Parinktas modelis |
+|---|---:|---:|
+| CV macro-F1 | 0,911856 | 0,912794 |
+| CV macro-F1 SD | 0,012404 | 0,012581 |
+| CV tikslumas | 0,911875 | 0,912813 |
+| CV ROC-AUC | 0,970319 | 0,967036 |
+| Mokymo macro-F1 | 1,000000 | 0,950710 |
+| Mokymo ir validavimo macro-F1 skirtumas | 0,088144 | 0,037916 |
+
+Macro-F1 padidėjo apie 0,094 procentinio punkto, tačiau
+ROC-AUC sumažėjo. Todėl parinktas modelis nepagerino
+visų rodiklių.
+
+Padidinus `nodesize`, mokymo ir validavimo rezultatų
+skirtumas sumažėjo nuo 8,81 iki 3,79 procentinio punkto.
+Tai rodo mažesnį prisitaikymą prie mokymo objektų,
+tačiau savaime neįrodo, kad persimokymo visiškai nėra.
+
+26-ojo derinio su 500 medžių macro-F1 buvo beveik toks
+pats (0,912791), o SD mažesnis (0,009217). Pasirinktas
+27-asis derinys pagal iš anksto numatytą didžiausio
+CV vidurkio kriterijų; aiškaus pranašumo prieš
+26-ąjį derinį šie rezultatai nepatvirtina.
+
+Galutinė testavimo imtis parametrams parinkti nenaudota.
+
+
+
+### 5. Galutinio modelio testavimas
+
+Pasirinkus parametrus (`ntree = 1000`, `mtry = 2`,
+`nodesize = 15`), galutinis modelis išmokytas visa mokymo
+imtimi. Po bendrame protokole numatyto išskirčių šalinimo
+liko 3185 objektai: 1592 Ideal ir 1593 Premium.
+
+Testuoti visi 800 atidėtos imties objektų. Testavimo
+objektai dėl išskirčių nešalinti. Naudotas 0,5 slenkstis.
+
+| Rodiklis | Testavimo rezultatas |
+|---|---:|
+| Tikslumas | 0,917500 |
+| Macro-F1 | 0,917467 |
+| Balansuotas tikslumas | 0,917500 |
+| ROC-AUC (Premium – teigiama klasė) | 0,974503 |
+
+| Klasė | Objektų skaičius | Preciziškumas | Jautrumas | F1 |
+|---|---:|---:|---:|---:|
+| Ideal | 400 | 0,901442 | 0,937500 | 0,919118 |
+| Premium | 400 | 0,934896 | 0,897500 | 0,915816 |
+
+Teisingai klasifikuoti 734 objektai, klaidingai – 66.
+Ideal klasės jautrumas buvo 4 procentiniais punktais
+didesnis, tačiau Premium prognozės pasižymėjo didesniu
+preciziškumu.
+
+Testavimo rezultatai nenaudojami tolesniam parametrų
+ar klasifikavimo slenksčio parinkimui.
+
+
+### 6. Klaidų matrica
+
+| Tikroji klasė \ Prognozuota | Ideal | Premium |
+|---|---:|---:|
+| Ideal | 375 | 25 |
+| Premium | 41 | 359 |
+
+Premium objektai dažniau klaidingai priskirti Ideal klasei
+(41 atvejis) nei Ideal objektai – Premium klasei (25 atvejai).
+
+![Atsitiktinio miško klaidų matrica](grafikai/random_forest/klaidu_matrica.png)
+
+
+
+### 7. ROC ir PR kreivių analizė
+
+Kreivės sudarytos pagal galutinio modelio įverčius
+800 objektų testavimo imtyje. Teigiama klasė – Premium.
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| ROC-AUC | 0,974503 |
+| PR-AUC | 0,976452 |
+
+ROC kreivė rodo jautrumo ir klaidingai teigiamų prognozių
+dalies santykį keičiant slenkstį. PR kreivė parodo
+preciziškumo ir jautrumo santykį.
+
+PR grafiko punktyrinė linija ties 0,5 atitinka Premium
+klasės dalį testavimo imtyje. PR-AUC apskaičiuotas
+trapecijų metodu, vienodus įverčius turinčius objektus
+įtraukiant kartu. Pradinis PR taškas: recall = 0,
+precision = 1.
+
+AUC rezultatai rodo gerą klasių atskyrimą pagal modelio
+įverčius, tačiau nereiškia tokio pat klasifikavimo
+tikslumo su konkrečiu slenksčiu.
+
+![ROC kreivė](grafikai/random_forest/ROC_kreive.png)
+
+![PR kreivė](grafikai/random_forest/PR_kreive.png)
+
+
+
+### 8. Klaidingai klasifikuotų objektų analizė
+
+Atrinkti penki didelį prognozuotos klasės įvertį turintys
+klaidų atvejai, įtraukiant abi klaidų kryptis. Jie palyginti
+su mokymo klasių požymių profiliais originaliais vienetais.
+
+Mokymo imtyje Ideal klasės `table` mediana buvo 56
+(tarpkvartilinis intervalas 55–57), Premium – 59 (58–60).
+`table_depth_ratio` medianos buvo atitinkamai 0,9076 ir
+0,9571. Šis santykis apskaičiuotas iš `table` ir `depth`,
+todėl nėra nepriklausomas papildomas matavimas.
+
+| ID | Tikroji klasė | Prognozuota | Premium įvertis | table | depth | table/depth |
+|---:|---|---|---:|---:|---:|---:|
+| 1206 | Ideal | Premium | 0,963 | 60 | 59,5 | 1,0084 |
+| 2017 | Ideal | Premium | 0,887 | 59 | 61,6 | 0,9578 |
+| 2118 | Premium | Ideal | 0,039 | 54 | 62,2 | 0,8682 |
+| 3576 | Premium | Ideal | 0,052 | 54 | 62,7 | 0,8612 |
+| 3856 | Premium | Ideal | 0,057 | 55 | 61,9 | 0,8885 |
+
+- **1206:** nors deimantas mažas ir pigus (0,31 ct, 749),
+  jo `table = 60` patenka į Premium tarpkvartilinį intervalą.
+  Mažas `depth` lemia aukštą `table/depth` santykį.
+- **2017:** `table = 59` ir santykis 0,9578 artimi Premium
+  medianoms, nors tikroji klasė yra Ideal.
+- **2118:** `table = 54` ir santykis 0,8682 mažesni už
+  abiejų klasių medianas, tačiau artimesni Ideal profiliui.
+- **3576:** `table = 54`, didesnis `depth = 62,7` ir mažas
+  santykis 0,8612 galėjo prisidėti prie Ideal prognozės.
+- **3856:** `table = 55` sutampa su Ideal pirmuoju kvartiliu,
+  o santykis 0,8885 artimesnis Ideal nei Premium medianai.
+
+Šie atvejai rodo, kad atskirų objektų proporcijos gali
+labiau priminti kitos klasės profilį. Tai galimas klaidų
+paaiškinimas, o ne įrodytas kiekvieno sprendimo mechanizmas.
+Penki atrinkti atvejai neapibūdina visų 66 klaidų.
+Modelio parametrai pagal šią analizę nekeičiami.
+
+
+
+### 9. Požymių svarba
+
+Požymių svarba įvertinta galutinio miško mokymo duomenimis,
+naudojant OOB permutacijas (`type = 1`, `scale = FALSE`).
+
+| Požymis | Vidutinis OOB tikslumo sumažėjimas |
+|---|---:|
+| table | 0,191491 |
+| table_depth_ratio | 0,101662 |
+| x | 0,037472 |
+| mean_dimension | 0,032981 |
+| area_xy | 0,032706 |
+
+Didžiausia svarba nustatyta proporcijų požymiams `table`
+ir `table_depth_ratio`. Atsitiktinai sumaišius jų reikšmes,
+OOB tikslumas sumažėjo labiausiai. Tai dera su mokymo
+klasių profilių ir pasirinktų klaidų analize.
+
+Svarba apibūdina šio modelio naudojamą informaciją,
+o ne priežastinį požymio poveikį klasei. Kadangi daug
+požymių stipriai koreliuoja, jų svarba gali pasidalyti.
+Mažesnė atskiro požymio svarba savaime nereiškia,
+kad jį galima pašalinti nepakeitus rezultatų.
+
+![Požymių svarba](grafikai/random_forest/pozymiu_svarba.png)
+
+![Pradinio ir parinkto atsitiktinio miško CV rezultatų palyginimas](grafikai/random_forest/cv_modeliu_palyginimas.png)
+
+Parinkto modelio vidutinis macro-F1 padidėjo nuo 0,911856 iki 0,912794, tačiau rezultatų sklaida buvo panaši. Taigi parametrų derinimas davė tik nedidelį pagerėjimą.
+
+
+### 10. Tyrimo atkūrimas
+
+Tyrimo kodas pateiktas faile `random_forest.R`.
+Jis paleidžiamas iš projekto pagrindinio aplanko:
+
+```r
+source("random_forest.R", encoding = "UTF-8")
+
+
+**Svarbu:** vidinį R kodo bloką README užbaik trimis atgaliniais apostrofais, kaip parodyta.
+
+Tada paspausk **Ctrl + S** abiejuose failuose. Liko tavo dalies išvados ir Git patikra prieš įkeliant.
+
+
+### 11. Atsitiktinio miško tyrimo išvados
+
+1. Ištyrus 36 parametrų derinius su 5 dalių CV, pasirinkti
+   `ntree = 1000`, `mtry = 2`, `nodesize = 15`.
+   CV macro-F1 padidėjo nuo 0,911856 iki 0,912794.
+   Pagerėjimas buvo nedidelis, o ROC-AUC sumažėjo
+   nuo 0,970319 iki 0,967036.
+
+2. Galutinį modelį įvertinus su 800 testavimo objektų,
+   teisingai klasifikuoti 734 objektai (91,75 %).
+   Macro-F1 siekė 0,917467, balansuotas tikslumas – 0,917500,
+   ROC-AUC – 0,974503, PR-AUC – 0,976452.
+
+3. Ideal klasės jautrumas siekė 93,75 %, Premium – 89,75 %.
+   Premium objektai dažniau klaidingai priskirti Ideal
+   klasei (41 atvejis) nei priešinga kryptimi (25 atvejai).
+
+4. OOB permutacijų analizėje svarbiausi buvo `table`
+   ir `table_depth_ratio`: jų svarbos reikšmės siekė
+   atitinkamai 0,191491 ir 0,101662. Mokymo imtyje
+   Ideal klasės `table` mediana buvo 56, Premium – 59.
+   Penkių klaidų analizė parodė atvejus, kai objekto
+   proporcijos labiau priminė kitos klasės profilį.
+
+5. Rezultatai vertinami atsižvelgiant į bendro duomenų
+   paruošimo ribotumą: ankstesniame klaidingų reikšmių
+   atkūrime naudotos klasių žymės. Todėl šie rodikliai
+   nepatvirtina tokios pačios kokybės naujiems duomenims,
+   kurių klasės iš anksto nežinomos.
