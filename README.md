@@ -902,6 +902,90 @@ jų skirtumas siekia apie 0.56 procentinio punkto.
 | `testavimas_klasiu.csv` | Atskirų klasių klasifikavimo kokybės rodikliai |
 
 Failai saugomi aplanke `rezultatai/decision_tree/`.
+
+### 16. Klaidų matricos analizė
+
+Siekiant išsamiau įvertinti galutinio sprendimų medžio
+klasifikavimo kokybę, sudaryta testavimo imties
+klaidų matrica.
+
+Eilutėse pateikiamos tikrosios objektų klasės,
+stulpeliuose – modelio prognozuotos klasės.
+
+#### 16.1. Klaidų matrica
+
+| Tikroji / Prognozuota klasė | Ideal | Premium | Iš viso |
+|---|---:|---:|---:|
+| Ideal | 382 | 18 | 400 |
+| Premium | 46 | 354 | 400 |
+| Iš viso | 428 | 372 | 800 |
+
+Procentinė klaidų matrica:
+
+| Tikroji / Prognozuota klasė | Ideal | Premium |
+|---|---:|---:|
+| Ideal | 95.5 % | 4.5 % |
+| Premium | 11.5 % | 88.5 % |
+
+![Sprendimų medžio klaidų matrica](grafikai/decision_tree/klaidu_matrica.png)
+
+Grafike pateikiamas objektų skaičius ir procentinė
+dalis, apskaičiuota pagal kiekvieną tikrąją klasę.
+Tamsesnė spalva žymi didesnę objektų dalį.
+
+#### 16.2. Klaidų matricos elementai
+
+Teigiama klase laikoma Premium, neigiama – Ideal.
+
+| Elementas | Reikšmė | Paaiškinimas |
+|---|---:|---|
+| TP | 354 | Teisingai klasifikuoti Premium objektai |
+| TN | 382 | Teisingai klasifikuoti Ideal objektai |
+| FP | 18 | Ideal objektai, priskirti Premium klasei |
+| FN | 46 | Premium objektai, priskirti Ideal klasei |
+
+Bendras teisingai klasifikuotų objektų skaičius:
+
+TP + TN = 354 + 382 = 736.
+
+Bendras klaidingai klasifikuotų objektų skaičius:
+
+FP + FN = 18 + 46 = 64.
+
+#### 16.3. Klaidų pasiskirstymo analizė
+
+| Klaidos tipas | Objektų skaičius | Visų klaidų dalis |
+|---|---:|---:|
+| Ideal priskirta Premium | 18 | 28.125 % |
+| Premium priskirta Ideal | 46 | 71.875 % |
+| Iš viso | 64 | 100 % |
+
+Didžiąją dalį klasifikavimo klaidų sudaro Premium
+klasės objektų priskyrimas Ideal klasei.
+
+Premium klasės objektai klaidingai klasifikuojami
+maždaug 2.56 karto dažniau negu Ideal klasės objektai.
+
+Ideal klasės klaidų dalis siekia 4.5 %,
+o Premium klasės – 11.5 %.
+
+Tai paaiškina mažesnį Premium klasės jautrumą
+(0.885), palyginti su Ideal klasės jautrumu (0.955).
+
+Kadangi galutinis sprendimų medis klasifikavimui
+naudoja tik table požymį, tikėtina, kad dalies
+Ideal ir Premium objektų table reikšmės persidengia.
+
+Ši prielaida bus tikrinama atliekant išsamesnę
+klaidingai klasifikuotų objektų analizę.
+
+#### 16.4. Sugeneruoti failai
+
+| Failas | Turinys |
+|---|---|
+| `klaidu_matrica.csv` | Absoliutūs klaidų matricos objektų skaičiai |
+| `klaidu_matrica_proc.csv` | Procentinės klaidų matricos reikšmės |
+| `klaidu_matrica.png` | Klaidų matricos vizualizacija |
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

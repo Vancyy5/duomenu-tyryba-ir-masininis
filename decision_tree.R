@@ -1229,3 +1229,151 @@ write.csv(
   "rezultatai/decision_tree/testavimas_klasiu.csv",
   row.names = FALSE
 )
+# 14. KLAIDŲ MATRICOS ANALIZĖ -------------------------------
+
+# 14.1. Klaidų matricos sudarymas
+
+# Sudaroma klaidų matrica:
+# eilutės – tikrosios objektų klasės;
+# stulpeliai – modelio prognozuotos klasės
+dt_klaidu_matrica <- table(
+  Tikroji = factor(dt_y_test, levels = KLASES),
+  Prognozuota = factor(dt_pred_test, levels = KLASES)
+)
+
+# Klaidų matricos išvedimas
+cat("\n--- KLAIDŲ MATRICA ---\n")
+print(dt_klaidu_matrica)
+
+# Apskaičiuojama teisingų ir klaidingų prognozių
+# procentinė dalis kiekvienoje tikrojoje klasėje
+dt_klaidu_proc <- prop.table(
+  dt_klaidu_matrica,
+  margin = 1
+) * 100
+
+cat("\n--- KLAIDŲ MATRICA PROCENTAIS ---\n")
+print(round(dt_klaidu_proc, 2))
+
+# Premium laikoma teigiama klase
+# Ideal laikoma neigiama klase
+
+# Teisingai klasifikuoti Premium objektai
+dt_TP <- dt_klaidu_matrica["Premium", "Premium"]
+
+# Teisingai klasifikuoti Ideal objektai
+dt_TN <- dt_klaidu_matrica["Ideal", "Ideal"]
+
+# Ideal objektai, klaidingai priskirti Premium klasei
+dt_FP <- dt_klaidu_matrica["Ideal", "Premium"]
+
+# Premium objektai, klaidingai priskirti Ideal klasei
+dt_FN <- dt_klaidu_matrica["Premium", "Ideal"]
+
+# Klaidų matricos elementų išvedimas
+cat("\nTP:", dt_TP, "\n")
+cat("TN:", dt_TN, "\n")
+cat("FP:", dt_FP, "\n")
+cat("FN:", dt_FN, "\n")
+
+# Patikrinama, ar klaidų matricos rezultatai
+# sutampa su anksčiau gautais testavimo rezultatais
+stopifnot(
+  sum(dt_klaidu_matrica) == 800,
+  dt_TP + dt_TN == sum(dt_pred_test == dt_y_test),
+  dt_FP + dt_FN == sum(dt_pred_test != dt_y_test)
+)
+
+# Klaidų matricos išsaugojimas
+write.csv(
+  as.data.frame(dt_klaidu_matrica),
+  "rezultatai/decision_tree/klaidu_matrica.csv",
+  row.names = FALSE
+)
+
+# Procentinės klaidų matricos išsaugojimas
+write.csv(
+  as.data.frame(dt_klaidu_proc),
+  "rezultatai/decision_tree/klaidu_matrica_proc.csv",
+  row.names = FALSE
+)
+# 14.2. KLAIDŲ MATRICOS VIZUALIZACIJA ----------------------
+
+# Paruošiami klaidų matricos duomenys
+dt_cm_duomenys <- as.data.frame(dt_klaidu_matrica)
+
+# Pridedamos procentinės reikšmės
+dt_cm_duomenys$procentai <- as.vector(dt_klaidu_proc)
+
+# Sukuriamos objektų skaičiaus ir procentų etiketės
+dt_cm_duomenys$etikete <- sprintf(
+  "%d\n(%.1f %%)",
+  dt_cm_duomenys$Freq,
+  dt_cm_duomenys$procentai
+)
+
+# Sudaromas klaidų matricos grafikas
+g_klaidu_matrica <- ggplot(
+  dt_cm_duomenys,
+  aes(
+    x = Prognozuota,
+    y = Tikroji,
+    fill = procentai
+  )
+) +
+  
+  # Nubraižomi matricos langeliai
+  geom_tile(
+    color = "white",
+    linewidth = 1.5,
+    show.legend = FALSE
+  ) +
+  
+  # Įrašomi objektų skaičiai ir procentai
+  geom_text(
+    aes(label = etikete),
+    size = 6,
+    fontface = "bold",
+    color = "black"
+  ) +
+  
+  # Parenkama spalvų skalė be legendos
+  scale_fill_gradient(
+    low = "#F0F5FA",
+    high = "#6BAED6",
+    limits = c(0, 100),
+    guide = "none"
+  ) +
+  
+  # Nustatoma klasių išdėstymo tvarka
+  scale_y_discrete(limits = rev(KLASES)) +
+  scale_x_discrete(position = "top") +
+  
+  labs(
+    title = "Sprendimų medžio klaidų matrica",
+    subtitle = "800 testavimo objektų | Accuracy = 92 %",
+    x = "Prognozuota klasė",
+    y = "Tikroji klasė"
+  ) +
+  
+  coord_fixed() +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    legend.position = "none",
+    panel.grid = element_blank(),
+    plot.title = element_text(face = "bold")
+  )
+
+# Grafiko atvaizdavimas
+print(g_klaidu_matrica)
+
+# Grafiko išsaugojimas
+ggsave(
+  "grafikai/decision_tree/klaidu_matrica.png",
+  plot = g_klaidu_matrica,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
