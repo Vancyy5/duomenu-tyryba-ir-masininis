@@ -3039,3 +3039,366 @@ write.csv(
   "rezultatai/decision_tree/ID3576_panasus_objektai.csv",
   row.names = FALSE
 )
+
+# 20. TYRIMO ATKURIAMUMAS ---------------------------------
+
+# 20.1. R APLINKOS IR BIBLIOTEKŲ VERSIJOS ----------------
+
+# Išvedama informacija apie R aplinką
+cat("\n--- R APLINKOS INFORMACIJA ---\n")
+
+print(sessionInfo())
+
+# Išsaugoma visa R sesijos informacija:
+# R versija, operacinė sistema, bibliotekos ir jų versijos
+capture.output(
+  sessionInfo(),
+  file = "rezultatai/decision_tree/sessionInfo.txt"
+)
+
+# Nurodomos pagrindinės individualiame
+# sprendimų medžio tyrime naudojamos bibliotekos
+dt_bibliotekos <- c(
+  "rpart",
+  "dplyr",
+  "ggplot2",
+  "pROC"
+)
+
+# Sudaroma bibliotekų versijų lentelė
+dt_biblioteku_versijos <- data.frame(
+  biblioteka = dt_bibliotekos,
+  versija = sapply(
+    dt_bibliotekos,
+    function(p) {
+      as.character(packageVersion(p))
+    }
+  ),
+  row.names = NULL
+)
+
+# Išvedamos bibliotekų versijos
+cat("\n--- NAUDOJAMŲ BIBLIOTEKŲ VERSIJOS ---\n")
+
+print(
+  dt_biblioteku_versijos,
+  row.names = FALSE
+)
+
+# Išsaugomos bibliotekų versijos
+write.csv(
+  dt_biblioteku_versijos,
+  "rezultatai/decision_tree/biblioteku_versijos.csv",
+  row.names = FALSE
+)
+
+# Išvedama R versija
+cat("\nR versija:", R.version.string, "\n")
+
+# Išvedama naudojama atsitiktinė sėkla
+cat("Atsitiktinė sėkla:", SEED, "\n")
+# 20.2. DUOMENŲ SKAIDYMO INDEKSŲ IŠSAUGOJIMAS ------------
+
+# 20.2.1. Mokymo ir testavimo imčių indeksai
+
+# Sudaroma visų objektų skaidymo lentelė
+dt_imciu_indeksai <- data.frame(
+  indeksas = seq_len(nrow(duom)),
+  id = duom$id,
+  klase = duom$class,
+  imtis = NA_character_
+)
+
+# Pažymimi mokymo objektai
+dt_imciu_indeksai$imtis[train_idx] <- "Mokymo"
+
+# Pažymimi testavimo objektai
+dt_imciu_indeksai$imtis[test_idx] <- "Testavimo"
+
+# Patikrinama, ar mokymo ir testavimo imtys
+# neturi bendrų objektų
+stopifnot(
+  length(intersect(train_idx, test_idx)) == 0,
+  length(train_idx) + length(test_idx) == nrow(duom),
+  !anyNA(dt_imciu_indeksai$imtis)
+)
+
+# Išvedami imčių dydžiai
+cat("\n--- MOKYMO IR TESTAVIMO IMTYS ---\n")
+
+print(table(dt_imciu_indeksai$imtis))
+
+# Patikrinamas klasių pasiskirstymas imtyse
+cat("\n--- KLASIŲ PASISKIRSTYMAS IMTYSE ---\n")
+
+print(
+  table(
+    dt_imciu_indeksai$imtis,
+    dt_imciu_indeksai$klase
+  )
+)
+
+# Patikrinamas imčių persidengimas
+cat("\nBendrų mokymo ir testavimo objektų skaičius:",
+    length(intersect(train_idx, test_idx)), "\n")
+
+# Išsaugomi visų objektų skaidymo indeksai
+write.csv(
+  dt_imciu_indeksai,
+  "rezultatai/decision_tree/imciu_indeksai.csv",
+  row.names = FALSE
+)
+
+# Išsaugomi mokymo ir testavimo indeksai RDS formatu
+saveRDS(
+  list(
+    seed = SEED,
+    train_idx = train_idx,
+    test_idx = test_idx
+  ),
+  "rezultatai/decision_tree/imciu_indeksai.rds"
+)
+# 20.2.2. KRYŽMINIO VALIDAVIMO INDEKSŲ IŠSAUGOJIMAS -------
+
+# Patikrinama originalaus CV vektoriaus struktūra
+stopifnot(
+  length(fold_m) == nrow(mokymas),
+  length(unique(fold_m)) == K_CV,
+  all(fold_m %in% seq_len(K_CV))
+)
+
+# Sudaroma visų penkių CV dalių indeksų lentelė
+dt_cv_indeksai <- bind_rows(
+  lapply(seq_len(K_CV), function(i) {
+    
+    # Validavimo objektų indeksai mokymo imtyje
+    val_idx <- which(fold_m == i)
+    
+    # Mokymo objektų indeksai
+    tr_idx <- which(fold_m != i)
+    
+    # Sudaroma konkrečios CV iteracijos lentelė
+    data.frame(
+      fold = i,
+      indeksas_mokymo_imtyje = c(tr_idx, val_idx),
+      indeksas_duomenu_aibeje = train_idx[c(tr_idx, val_idx)],
+      id = mokymas$id[c(tr_idx, val_idx)],
+      klase = mokymas$class[c(tr_idx, val_idx)],
+      paskirtis = c(
+        rep("Mokymo", length(tr_idx)),
+        rep("Validavimo", length(val_idx))
+      )
+    )
+  })
+)
+
+# Patikrinami kiekvienos CV iteracijos imčių dydžiai
+cat("\n--- CV IMČIŲ DYDŽIAI ---\n")
+
+print(
+  table(
+    dt_cv_indeksai$fold,
+    dt_cv_indeksai$paskirtis
+  )
+)
+
+# Atrenkami validavimo objektai
+dt_cv_val_indeksai <- dt_cv_indeksai %>%
+  filter(paskirtis == "Validavimo")
+
+# Patikrinamas klasių pasiskirstymas
+# kiekvienoje validavimo imtyje
+cat("\n--- VALIDAVIMO IMČIŲ KLASIŲ PASISKIRSTYMAS ---\n")
+
+print(
+  table(
+    dt_cv_val_indeksai$fold,
+    dt_cv_val_indeksai$klase
+  )
+)
+
+# Patikrinama, kiek kartų kiekvienas objektas
+# buvo naudojamas validavimui
+cat("\n--- OBJEKTŲ NAUDOJIMO VALIDAVIMUI DAŽNIS ---\n")
+
+print(
+  table(table(dt_cv_val_indeksai$id))
+)
+
+# Patikrinama, ar testavimo objektai
+# nepateko į kryžminio validavimo imtis
+dt_cv_test_persidengimas <- length(
+  intersect(
+    dt_cv_indeksai$indeksas_duomenu_aibeje,
+    test_idx
+  )
+)
+
+cat("\nTestavimo objektų skaičius CV imtyse:",
+    dt_cv_test_persidengimas, "\n")
+
+# Atliekami papildomi korektiškumo patikrinimai
+stopifnot(
+  nrow(dt_cv_indeksai) == nrow(mokymas) * K_CV,
+  nrow(dt_cv_val_indeksai) == nrow(mokymas),
+  length(unique(dt_cv_val_indeksai$id)) == nrow(mokymas),
+  all(table(dt_cv_val_indeksai$id) == 1),
+  all(table(dt_cv_val_indeksai$fold,
+            dt_cv_val_indeksai$klase) == 320),
+  dt_cv_test_persidengimas == 0
+)
+
+# Išsaugoma išsami CV indeksų lentelė
+write.csv(
+  dt_cv_indeksai,
+  "rezultatai/decision_tree/cv_indeksai.csv",
+  row.names = FALSE
+)
+
+# Išsaugomi originalūs CV indeksai RDS formatu
+saveRDS(
+  list(
+    seed = SEED,
+    K_CV = K_CV,
+    train_idx = train_idx,
+    fold_m = fold_m
+  ),
+  "rezultatai/decision_tree/cv_indeksai.rds"
+)
+
+# Išvedamas bendras išsaugotų įrašų skaičius
+cat("\nIšsaugotų CV įrašų skaičius:",
+    nrow(dt_cv_indeksai), "\n")
+
+cat("Visi CV indeksų patikrinimai sėkmingi.\n")
+# 20.3. EKSPERIMENTŲ KONFIGŪRACIJOS IŠSAUGOJIMAS -----------
+
+# Sudaroma pagrindinių tyrimo nustatymų lentelė
+dt_konfiguracija <- data.frame(
+  parametras = c(
+    "Algoritmas",
+    "Atsitiktine_sekla",
+    "Duomenu_objektu_skaicius",
+    "Pozymiu_skaicius",
+    "Klasiu_skaicius",
+    "Teigiama_klase",
+    "Mokymo_imties_dalis",
+    "Testavimo_imties_dalis",
+    "Pradine_mokymo_imtis",
+    "Galutine_mokymo_imtis",
+    "Pasalintos_mokymo_isskirtys",
+    "Testavimo_imtis",
+    "CV_daliu_skaicius",
+    "CV_stratifikacija",
+    "Pagrindine_metrika",
+    "Trukstamu_reiksmiu_pildymas",
+    "Ekstremaliu_isskirciu_kriterijus",
+    "Normavimo_metodas",
+    "Klasiu_balansavimas",
+    "Hiperparametru_kombinacijos",
+    "CV_modeliu_mokymu_skaicius",
+    "Dalijimo_kriterijus",
+    "Vidinis_rpart_CV",
+    "Klasifikavimo_tikimybes_slenkstis",
+    "Geriausias_cp",
+    "Geriausias_maxdepth",
+    "Geriausias_minsplit",
+    "Geriausias_minbucket",
+    "Galutinis_medzio_gylis",
+    "Galutinis_lapu_skaicius",
+    "Galutinis_mazgu_skaicius",
+    "Dalijimo_pozymis",
+    "Dalijimo_riba_originalioje_skaleje"
+  ),
+  
+  reiksme = as.character(c(
+    "Decision Tree (rpart)",
+    SEED,
+    nrow(duom),
+    length(pozymiai),
+    length(KLASES),
+    "Premium",
+    1 - TEST_DALIS,
+    TEST_DALIS,
+    nrow(mokymas),
+    nrow(dt_X_train),
+    nrow(mokymas) - nrow(dt_X_train),
+    nrow(dt_X_test),
+    K_CV,
+    "Taip",
+    "Macro-F1",
+    "Mokymo imties medianos",
+    "3 x IQR",
+    "Mediana ir IQR",
+    "Netaikytas",
+    nrow(dt_grid),
+    nrow(dt_grid) * K_CV,
+    "Gini",
+    0,
+    0.5,
+    dt_geriausias$cp,
+    dt_geriausias$maxdepth,
+    dt_geriausias$minsplit,
+    dt_geriausias$minbucket,
+    dt_final_gylis,
+    dt_final_lapai,
+    dt_final_mazgai,
+    dt_split_pozymis,
+    dt_split_originalus
+  ))
+)
+
+# Išvedama eksperimentų konfigūracija
+cat("\n--- EKSPERIMENTŲ KONFIGŪRACIJA ---\n")
+
+print(
+  dt_konfiguracija,
+  row.names = FALSE
+)
+
+# Išsaugoma konfigūracija CSV formatu
+write.csv(
+  dt_konfiguracija,
+  "rezultatai/decision_tree/eksperimentu_konfiguracija.csv",
+  row.names = FALSE
+)
+
+# Išsaugomas visas naudotas hiperparametrų tinklelis
+write.csv(
+  dt_grid,
+  "rezultatai/decision_tree/hiperparametru_tinklelis.csv",
+  row.names = FALSE
+)
+
+# Išsaugomas naudotų požymių sąrašas
+write.csv(
+  data.frame(
+    numeris = seq_along(pozymiai),
+    pozymis = pozymiai
+  ),
+  "rezultatai/decision_tree/naudoti_pozymiai.csv",
+  row.names = FALSE
+)
+
+# Išsaugoma struktūrizuota tyrimo konfigūracija
+saveRDS(
+  list(
+    seed = SEED,
+    RNG_kind = RNGkind(),
+    K_CV = K_CV,
+    test_dalis = TEST_DALIS,
+    klases = KLASES,
+    pozymiai = pozymiai,
+    train_idx = train_idx,
+    test_idx = test_idx,
+    fold_m = fold_m,
+    hiperparametru_tinklelis = dt_grid,
+    geriausi_hiperparametrai = dt_geriausias,
+    galutinio_mokymo_keep = dt_final_grandine$keep,
+    konfiguracija = dt_konfiguracija,
+    bibliotekos = dt_biblioteku_versijos
+  ),
+  "rezultatai/decision_tree/tyrimo_konfiguracija.rds"
+)
+
+cat("\nEksperimentų konfigūracija išsaugota.\n")

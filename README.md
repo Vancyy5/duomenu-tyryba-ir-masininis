@@ -1860,6 +1860,200 @@ modelio parametrai ir dalijimo riba nekeičiami.
 | `ID3576_isskirtys.csv` | Visų 19 požymių ekstremalių išskirčių patikrinimas |
 | `ID3576_panasus_objektai.csv` | 141 mokymo objektas, kurio table = 54 % |
 
+### 22. Tyrimo atkuriamumas
+
+Siekiant užtikrinti tyrimo atkuriamumą,
+išsaugota programinės aplinkos informacija,
+bibliotekų versijos, duomenų skaidymo indeksai,
+hiperparametrų tinklelis, eksperimentų
+konfigūracija ir galutinis apmokytas modelis.
+
+#### 22.1. Programinė aplinka
+
+| Parametras | Reikšmė |
+|---|---|
+| Programavimo kalba | R |
+| R versija | 4.5.2 |
+| Operacinė sistema | macOS Sequoia 15.6.1 |
+| Platforma | x86_64-apple-darwin20 |
+| Atsitiktinė sėkla | 42 |
+
+Pagrindinių naudotų bibliotekų versijos:
+
+| Biblioteka | Versija | Paskirtis |
+|---|---|---|
+| rpart | 4.1.27 | Sprendimų medžio mokymas |
+| dplyr | 1.2.1 | Duomenų apdorojimas ir analizė |
+| ggplot2 | 4.0.5 | Duomenų vizualizacija |
+| pROC | 1.19.1 | ROC kreivės ir ROC-AUC skaičiavimas |
+
+Visa R sesijos informacija ir kitų
+naudojamų bibliotekų versijos išsaugotos
+sessionInfo.txt faile.
+
+#### 22.2. Duomenų skaidymo atkuriamumas
+
+Visuose eksperimentuose naudojama
+fiksuota atsitiktinė sėkla SEED = 42.
+
+Išsaugoti originalūs mokymo, validavimo
+ir testavimo imčių indeksai.
+
+| Imtis | Ideal | Premium | Iš viso |
+|---|---:|---:|---:|
+| Mokymo | 1600 | 1600 | 3200 |
+| Testavimo | 400 | 400 | 800 |
+| Iš viso | 2000 | 2000 | 4000 |
+
+Patikrinta, kad mokymo ir testavimo
+imtys neturi bendrų objektų indeksų.
+
+Hiperparametrų optimizavimui naudojamas
+5 dalių stratifikacinis kryžminis validavimas.
+
+| CV iteracija | Mokymo objektai | Validavimo objektai | Ideal validavime | Premium validavime |
+|---:|---:|---:|---:|---:|
+| 1 | 2560 | 640 | 320 | 320 |
+| 2 | 2560 | 640 | 320 | 320 |
+| 3 | 2560 | 640 | 320 | 320 |
+| 4 | 2560 | 640 | 320 | 320 |
+| 5 | 2560 | 640 | 320 | 320 |
+
+Lentelėje pateikti imčių dydžiai prieš
+individualų kiekvienos CV iteracijos
+mokymo duomenų apdorojimą.
+
+Atlikti papildomi indeksų patikrinimai:
+
+- Kiekvienas iš 3200 mokymo objektų
+  validavimui naudojamas vieną kartą.
+- Kiekvienoje validavimo imtyje
+  išlaikomos vienodos klasių proporcijos.
+- Testavimo objektų indeksai nepatenka
+  į kryžminio validavimo imtis.
+- Iš viso išsaugota 16000 CV įrašų.
+
+#### 22.3. Eksperimentų konfigūracija
+
+| Parametras | Reikšmė |
+|---|---|
+| Algoritmas | Decision Tree (rpart) |
+| Atsitiktinė sėkla | 42 |
+| Duomenų objektų skaičius | 4000 |
+| Požymių skaičius | 19 |
+| Klasių skaičius | 2 |
+| Teigiama klasė | Premium |
+| Mokymo imties dalis | 80 % |
+| Testavimo imties dalis | 20 % |
+| Pradinė mokymo imtis | 3200 |
+| Galutinė mokymo imtis | 3185 |
+| Pašalintos mokymo išskirtys | 15 |
+| Testavimo imtis | 800 |
+| CV dalių skaičius | 5 |
+| Stratifikacija | Taikyta |
+| Pagrindinė vertinimo metrika | Macro-F1 |
+| Trūkstamų reikšmių pildymas | Mokymo imties medianos |
+| Ekstremalių išskirčių kriterijus | 3 × IQR |
+| Normavimo metodas | Mediana ir IQR |
+| Klasių balansavimas | Netaikytas |
+| Hiperparametrų kombinacijos | 588 |
+| Hiperparametrų paieškos modelių mokymai | 2940 |
+| Dalijimo kriterijus | Gini |
+| Vidinis rpart kryžminis validavimas | Išjungtas |
+| Klasifikavimo tikimybės slenkstis | 0.5 |
+
+#### 22.4. Galutinio modelio konfigūracija
+
+| Hiperparametras | Reikšmė |
+|---|---:|
+| cp | 0.005 |
+| maxdepth | 5 |
+| minsplit | 10 |
+| minbucket | 3 |
+
+| Modelio charakteristika | Reikšmė |
+|---|---|
+| Faktinis medžio gylis | 1 |
+| Lapų skaičius | 2 |
+| Bendras mazgų skaičius | 3 |
+| Dalijimo požymis | table |
+| Dalijimo riba originalioje skalėje | 57.55 % |
+
+Galutinis apmokytas modelis išsaugotas
+galutinis_modelis.rds faile kartu su
+duomenų apdorojimo grandine,
+hiperparametrais ir požymių sąrašu.
+
+Papildomai išsaugotas galutinio mokymo
+imties keep vektorius, leidžiantis
+identifikuoti pašalintus 15 objektų.
+
+#### 22.5. Atkuriamumo failai
+
+Visi individualaus tyrimo atkuriamumo
+failai saugomi rezultatai/decision_tree kataloge.
+
+| Failas | Turinys |
+|---|---|
+| `sessionInfo.txt` | R sesijos ir programinės aplinkos informacija |
+| `biblioteku_versijos.csv` | Pagrindinių bibliotekų versijos |
+| `imciu_indeksai.csv` | Mokymo ir testavimo objektų indeksai |
+| `imciu_indeksai.rds` | Originalūs mokymo ir testavimo indeksai |
+| `cv_indeksai.csv` | Visų penkių CV iteracijų objektų indeksai |
+| `cv_indeksai.rds` | Originalus CV dalių vektorius |
+| `eksperimentu_konfiguracija.csv` | Pagrindiniai tyrimo nustatymai |
+| `hiperparametru_tinklelis.csv` | Visos 588 hiperparametrų kombinacijos |
+| `naudoti_pozymiai.csv` | Visų 19 požymių sąrašas |
+| `tyrimo_konfiguracija.rds` | Struktūrizuota tyrimo konfigūracija |
+| `galutinis_modelis.rds` | Galutinis apmokytas sprendimų medis |
+
+#### 22.6. Tyrimo pakartojimas
+
+Tyrimui pakartoti reikalingi:
+
+- Pradinė A02.csv duomenų aibė.
+- Bendras grupės programinis kodas vykdymas.R.
+- Individualus programinis kodas decision_tree.R.
+- Nurodytos R bibliotekos.
+- Išsaugoti duomenų skaidymo indeksai
+  ir eksperimentų konfigūracija.
+
+Naudojant tą pačią duomenų aibę,
+programinį kodą, skaidymo indeksus,
+atsitiktinę sėklą ir programinės aplinkos
+versijas sudaromos sąlygos pakartoti
+atliktus klasifikavimo eksperimentus.
+
+#### 22.7. Atkuriamumo ir metodikos ribotumai
+
+Fiksuota atsitiktinė sėkla, išsaugoti
+indeksai ir programinės aplinkos informacija
+leidžia atkurti taikytą tyrimo metodiką.
+
+Skirtingose programinėse aplinkose
+vykdymo laikas ir kai kurie skaitiniai
+rezultatai gali nežymiai skirtis.
+
+Bendrame grupės duomenų atkūrimo etape,
+ieškant atitikmenų originalioje diamonds
+duomenų aibėje, buvo naudojama ir klasės žymė.
+
+Kadangi šis atkūrimas atliktas prieš
+mokymo ir testavimo imčių atskyrimą,
+egzistuoja informacijos nutekėjimo rizika.
+
+Siekiant išlaikyti vienodą grupės
+klasifikatorių palyginimo metodiką,
+bendras duomenų atkūrimo procesas
+individualiame tyrime nebuvo keičiamas.
+
+Į šį ribotumą atsižvelgiama
+interpretuojant galutinius rezultatus.
+
+Visiško tyrimo atkuriamumo patvirtinimui
+reikėtų pakartotinai įvykdyti visą tyrimą
+naujoje R sesijoje ir palyginti rezultatus.
+
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika
