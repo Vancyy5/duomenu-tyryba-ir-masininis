@@ -986,6 +986,84 @@ klaidingai klasifikuotų objektų analizę.
 | `klaidu_matrica.csv` | Absoliutūs klaidų matricos objektų skaičiai |
 | `klaidu_matrica_proc.csv` | Procentinės klaidų matricos reikšmės |
 | `klaidu_matrica.png` | Klaidų matricos vizualizacija |
+
+### 17. ROC kreivės ir ROC-AUC analizė
+
+Siekiant įvertinti galutinio sprendimų medžio
+gebėjimą atskirti Ideal ir Premium klases,
+sudaryta ROC kreivė naudojant testavimo imties
+objektų prognozuotas tikimybes.
+
+Teigiama klase laikoma Premium, neigiama – Ideal.
+
+ROC kreivė vaizduoja teisingai teigiamų prognozių
+dalies (TPR) priklausomybę nuo klaidingai teigiamų
+prognozių dalies (FPR), keičiant klasifikavimo slenkstį.
+
+#### 17.1. ROC kreivės taškai
+
+| Slenkstis | FPR | TPR |
+|---:|---:|---:|
+| Inf | 0.000 | 0.000 |
+| 0.531975 | 0.045 | 0.885 |
+| -Inf | 1.000 | 1.000 |
+
+Galutinis sprendimų medis generuoja tik dvi
+skirtingas priklausymo Premium klasei tikimybes:
+
+- 0.114936;
+- 0.949014.
+
+Todėl ROC kreivę sudaro tik trys taškai.
+
+Tarpinis slenkstis 0.531975 apskaičiuojamas
+kaip dviejų prognozuojamų tikimybių vidurkis.
+Jis duoda tokias pačias klasifikavimo prognozes
+kaip tyrime naudojamas 0.5 slenkstis.
+
+#### 17.2. ROC kreivės vizualizacija
+
+![Sprendimų medžio ROC kreivė](grafikai/decision_tree/ROC_kreive.png)
+
+Grafike:
+
+- Mėlyna linija – sprendimų medžio ROC kreivė.
+- Geltonas taškas – tarpinis klasifikavimo slenkstis.
+- Punktyrinė linija – atsitiktinio klasifikatoriaus atskaita.
+- Nuspalvinta sritis – plotas po ROC kreive.
+
+#### 17.3. ROC-AUC rezultatų analizė
+
+| Imtis | ROC-AUC |
+|---|---:|
+| Pradinio modelio CV vidurkis | 0.914375 |
+| Optimizuoto modelio CV vidurkis | 0.921790 |
+| Galutinio modelio mokymo imtis | 0.914612 |
+| Galutinio modelio testavimo imtis | 0.920000 |
+
+Testavimo imtyje ROC-AUC siekia 0.92.
+Pagal klasifikavimo kokybės vertinimo skalę
+tai yra labai geras rezultatas.
+
+Esant tarpiniam klasifikavimo slenksčiui,
+teisingai atpažįstama 88.5 % Premium klasės
+objektų, o 4.5 % Ideal klasės objektų
+klaidingai priskiriami Premium klasei.
+
+Nepaisant paprastos sprendimų medžio struktūros,
+modelis pasižymi geru gebėjimu atskirti klases.
+
+Vis dėlto dėl dviejų galutinių mazgų modelis
+generuoja tik dvi tikimybių reikšmes, todėl
+klasifikavimo slenksčio keitimo galimybės
+yra ribotos.
+
+#### 17.4. Sugeneruoti failai
+
+| Failas | Turinys |
+|---|---|
+| `ROC_taskai.csv` | ROC kreivės taškai ir slenksčiai |
+| `ROC_kreive.png` | ROC kreivės vizualizacija |
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

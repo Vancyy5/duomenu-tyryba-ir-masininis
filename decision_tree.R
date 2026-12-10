@@ -1377,3 +1377,163 @@ ggsave(
   height = 6,
   dpi = 300
 )
+
+# 15. ROC KREIVĖ IR ROC-AUC --------------------------------
+
+# 15.1. ROC kreivės taškų ir AUC skaičiavimas
+
+# Sudaromas ROC objektas naudojant tikrąsias klases
+# ir prognozuotas priklausymo Premium klasei tikimybes
+# Ideal – neigiama klasė, Premium – teigiama klasė
+dt_roc <- pROC::roc(
+  response = dt_y_test,
+  predictor = dt_prob_test,
+  levels = c("Ideal", "Premium"),
+  direction = "<",
+  quiet = TRUE
+)
+
+# Apskaičiuojamas plotas po ROC kreive
+dt_roc_auc <- as.numeric(pROC::auc(dt_roc))
+
+# Sudaroma ROC kreivės taškų lentelė
+dt_roc_taskai <- data.frame(
+  
+  # Klasifikavimo tikimybės slenkstis
+  slenkstis = dt_roc$thresholds,
+  
+  # Klaidingai teigiamų prognozių dalis
+  FPR = 1 - dt_roc$specificities,
+  
+  # Teisingai teigiamų prognozių dalis
+  TPR = dt_roc$sensitivities
+)
+
+# Taškai surikiuojami pagal FPR ir TPR didėjimo tvarka
+dt_roc_taskai <- dt_roc_taskai %>%
+  arrange(FPR, TPR)
+
+# ROC kreivės rezultatų išvedimas
+cat("\n--- ROC KREIVĖS TAŠKAI ---\n")
+print(dt_roc_taskai)
+
+cat("\nROC-AUC:", round(dt_roc_auc, 6), "\n")
+
+cat("ROC kreivės taškų skaičius:",
+    nrow(dt_roc_taskai), "\n")
+
+cat("Unikalių prognozuojamų tikimybių skaičius:",
+    length(unique(dt_prob_test)), "\n")
+
+# Patikrinama, ar ROC-AUC sutampa su anksčiau
+# apskaičiuotu testavimo kokybės rodikliu
+stopifnot(
+  near(
+    dt_roc_auc,
+    unname(dt_test_metrikos["ROC_AUC"])
+  )
+)
+
+# ROC kreivės taškų išsaugojimas
+write.csv(
+  dt_roc_taskai,
+  "rezultatai/decision_tree/ROC_taskai.csv",
+  row.names = FALSE
+)
+# 15.2. ROC KREIVĖS VIZUALIZACIJA --------------------------
+
+# Sudaromas ROC kreivės grafikas
+g_roc <- ggplot(
+  dt_roc_taskai,
+  aes(x = FPR, y = TPR)
+) +
+  
+  # Atsitiktinio klasifikatoriaus atskaitos linija
+  # Tokio klasifikatoriaus ROC-AUC lygus 0.5
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = "gray50",
+    linewidth = 0.8
+  ) +
+  
+  # Nuspalvinamas plotas po ROC kreive
+  geom_area(
+    fill = "#2878B5",
+    alpha = 0.12
+  ) +
+  
+  # Nubraižoma ROC kreivė
+  geom_line(
+    color = "#2878B5",
+    linewidth = 1.2
+  ) +
+  
+  # Pažymimi visi ROC kreivės taškai
+  geom_point(
+    color = "#2878B5",
+    size = 3
+  ) +
+  
+  # Pažymimas tarpinis ROC kreivės taškas
+  geom_point(
+    data = dt_roc_taskai %>%
+      filter(is.finite(slenkstis)),
+    shape = 21,
+    fill = "#FFD700",
+    color = "black",
+    size = 4
+  ) +
+  
+  # Grafike pateikiama ROC-AUC reikšmė
+  annotate(
+    "text",
+    x = 0.65,
+    y = 0.25,
+    label = sprintf("ROC-AUC = %.4f", dt_roc_auc),
+    size = 5,
+    fontface = "bold",
+    color = "#2878B5"
+  ) +
+  
+  # Nustatomos abiejų ašių ribos
+  scale_x_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2)
+  ) +
+  
+  scale_y_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2)
+  ) +
+  
+  labs(
+    title = "Sprendimų medžio ROC kreivė",
+    subtitle = "Testavimo imtis: 800 objektų | Teigiama klasė: Premium",
+    x = "FPR (1 - specifiškumas)",
+    y = "TPR (jautrumas)",
+    caption = "Punktyrinė linija – atsitiktinis klasifikavimas"
+  ) +
+  
+  # Užtikrinamas vienodas abiejų ašių mastelis
+  coord_fixed() +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_roc)
+
+# ROC kreivės grafiko išsaugojimas
+ggsave(
+  filename = "grafikai/decision_tree/ROC_kreive.png",
+  plot = g_roc,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
