@@ -1752,3 +1752,222 @@ write.csv(
   "rezultatai/decision_tree/auc.csv",
   row.names = FALSE
 )
+
+# 17. SPRENDIMŲ MEDŽIO VIZUALIZACIJA -----------------------
+
+# 17.1. Dalijimo ribos perskaičiavimas į originalią skalę
+
+# Nustatomas pagrindiniame medžio mazge naudojamas požymis
+dt_split_pozymis <- as.character(
+  dt_final_modelis$frame$var[1]
+)
+
+# Iš modelio paimama tiksli normuota dalijimo riba
+dt_split_norm <- dt_final_modelis$splits[1, "index"]
+
+# Paimama normavimui naudota požymio mediana
+# Mediana nustatyta tik iš galutinės mokymo imties
+dt_split_mediana <- unname(
+  dt_final_grandine$sc_med[dt_split_pozymis]
+)
+
+# Paimamas normavimui naudotas tarpkvartilinis plotis
+dt_split_iqr <- unname(
+  dt_final_grandine$sc_iqr[dt_split_pozymis]
+)
+
+# Normuota dalijimo riba perskaičiuojama
+# į originalią požymio skalę
+dt_split_originalus <-
+  dt_split_norm * dt_split_iqr + dt_split_mediana
+
+# Rezultatų išvedimas
+cat("\n--- SPRENDIMŲ MEDŽIO DALIJIMO RIBA ---\n")
+
+cat("Dalijimo požymis:",
+    dt_split_pozymis, "\n")
+
+cat("Normuota dalijimo riba:",
+    dt_split_norm, "\n")
+
+cat("Požymio mediana:",
+    dt_split_mediana, "\n")
+
+cat("Požymio IQR:",
+    dt_split_iqr, "\n")
+
+cat("Originali dalijimo riba:",
+    dt_split_originalus, "\n")
+
+# Išvedamos klasifikavimo taisyklės originalioje skalėje
+cat("\n--- KLASIFIKAVIMO TAISYKLĖS ---\n")
+
+cat("Ideal: table <",
+    dt_split_originalus, "\n")
+
+cat("Premium: table >=",
+    dt_split_originalus, "\n")
+
+# Sudaroma dalijimo ribos informacijos lentelė
+dt_split_info <- data.frame(
+  pozymis = dt_split_pozymis,
+  normuota_riba = dt_split_norm,
+  mediana = dt_split_mediana,
+  IQR = dt_split_iqr,
+  originali_riba = dt_split_originalus
+)
+
+# Rezultatų išsaugojimas CSV faile
+write.csv(
+  dt_split_info,
+  "rezultatai/decision_tree/dalijimo_riba.csv",
+  row.names = FALSE
+)
+# 17.2. GALUTINIO SPRENDIMŲ MEDŽIO VIZUALIZACIJA -----------
+
+# Iš modelio paimama medžio mazgų informacija
+dt_mazgai <- dt_final_modelis$frame
+
+# Patikrinama, ar modelį sudaro šakninis ir du galutiniai mazgai
+stopifnot(
+  nrow(dt_mazgai) == 3,
+  dt_final_lapai == 2
+)
+
+# Paimami kiekvieno mazgo objektų skaičiai
+dt_root_n <- dt_mazgai["1", "n"]
+dt_left_n <- dt_mazgai["2", "n"]
+dt_right_n <- dt_mazgai["3", "n"]
+
+# Paimamos klasių tikimybės iš modelio mazgų
+dt_left_prob <- dt_mazgai$yval2[2, 4:5]
+dt_right_prob <- dt_mazgai$yval2[3, 4:5]
+
+# Sudaromos medžio mazgų etiketės
+dt_medzio_etiketes <- data.frame(
+  x = c(2, 1, 3),
+  y = c(3, 1, 1),
+  
+  etikete = c(
+    sprintf(
+      paste0(
+        "Šakninis mazgas\n",
+        "%d objektai\n",
+        "table < %.2f %%?"
+      ),
+      dt_root_n,
+      dt_split_originalus
+    ),
+    
+    sprintf(
+      paste0(
+        "Ideal\n",
+        "%d objektų (%.2f %%)\n",
+        "P(Ideal) = %.2f %%\n",
+        "P(Premium) = %.2f %%"
+      ),
+      dt_left_n,
+      dt_left_n / dt_root_n * 100,
+      dt_left_prob[1] * 100,
+      dt_left_prob[2] * 100
+    ),
+    
+    sprintf(
+      paste0(
+        "Premium\n",
+        "%d objektų (%.2f %%)\n",
+        "P(Ideal) = %.2f %%\n",
+        "P(Premium) = %.2f %%"
+      ),
+      dt_right_n,
+      dt_right_n / dt_root_n * 100,
+      dt_right_prob[1] * 100,
+      dt_right_prob[2] * 100
+    )
+  ),
+  
+  spalva = c("#E5E7EB", "#C6DFF2", "#F8DFAD")
+)
+
+# Sudaromos medžio šakų koordinatės
+dt_medzio_sakos <- data.frame(
+  x = c(2, 2),
+  y = c(2.65, 2.65),
+  xend = c(1, 3),
+  yend = c(1.45, 1.45)
+)
+
+# Kuriamas galutinio sprendimų medžio grafikas
+g_final_medis <- ggplot() +
+  
+  # Nubraižomos medžio šakos
+  geom_segment(
+    data = dt_medzio_sakos,
+    aes(x = x, y = y, xend = xend, yend = yend),
+    linewidth = 0.9,
+    color = "gray40"
+  ) +
+  
+  # Pažymimos dalijimo sąlygos
+  annotate(
+    "text",
+    x = 1.4,
+    y = 2.15,
+    label = "Taip",
+    size = 4
+  ) +
+  
+  annotate(
+    "text",
+    x = 2.6,
+    y = 2.15,
+    label = "Ne",
+    size = 4
+  ) +
+  
+  # Nubraižomi šakninis ir galutiniai mazgai
+  geom_label(
+    data = dt_medzio_etiketes,
+    aes(x = x, y = y, label = etikete, fill = spalva),
+    size = 4.5,
+    lineheight = 1.2,
+    fontface = "bold",
+    label.padding = grid::unit(0.5, "lines"),
+    show.legend = FALSE
+  ) +
+  
+  # Naudojamos iš anksto nustatytos mazgų spalvos
+  scale_fill_identity(guide = "none") +
+  
+  # Nustatomos grafiko ribos
+  xlim(0.1, 3.9) +
+  ylim(0.2, 3.8) +
+  
+  labs(
+    title = "Galutinis sprendimų medis",
+    subtitle = "Mokymo imtis: 3185 objektai | Faktinis gylis: 1",
+    caption = "Dalijimo riba pateikta originalioje table skalėje"
+  ) +
+  
+  # Pašalinamos nereikalingos ašys ir tinklelis
+  theme_void(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    plot.caption = element_text(size = 10),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_final_medis)
+
+# Grafiko išsaugojimas PNG formatu
+ggsave(
+  filename = "grafikai/decision_tree/galutinis_medis.png",
+  plot = g_final_medis,
+  width = 10,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)

@@ -1197,6 +1197,119 @@ sutartinio pradinio kreivės taško.
 | `PR_taskai.csv` | PR kreivės taškai ir slenksčiai |
 | `PR_kreive.png` | PR kreivės vizualizacija |
 | `auc.csv` | ROC-AUC ir PR-AUC rezultatų suvestinė |
+
+### 19. Galutinio sprendimų medžio vizualizacija
+
+#### 19.1. Dalijimo ribos perskaičiavimas
+
+Kadangi duomenų apdorojimo metu naudojamas robust
+normavimas, sprendimų medžio dalijimo riba iš pradžių
+pateikiama normuotoje skalėje.
+
+Normavimo formulė:
+
+$$
+x_{norm} = \frac{x-mediana}{IQR}
+$$
+
+Dalijimo ribai perskaičiuoti į originalią požymio
+skalę naudojama atvirkštinė transformacija:
+
+$$
+x = x_{norm} \cdot IQR + mediana
+$$
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Dalijimo požymis | table |
+| Normuota dalijimo riba | 0.1833333 |
+| Požymio mediana | 57 |
+| Požymio IQR | 3 |
+| Originali dalijimo riba | 57.55 |
+
+Dalijimo ribos perskaičiavimas:
+
+$$
+0.1833333 \cdot 3 + 57 \approx 57.55
+$$
+
+Požymis table parodo deimanto viršutinės plokštumos
+plotį procentais, palyginti su bendru deimanto pločiu.
+
+#### 19.2. Galutinio sprendimų medžio struktūra
+
+![Galutinis sprendimų medis](grafikai/decision_tree/galutinis_medis.png)
+
+Galutinis sprendimų medis sudarytas iš vieno
+šakninio mazgo ir dviejų galutinių mazgų.
+
+Nors modelio mokymui pateikti visi 19 požymių,
+dalijimui pasirinktas tik vienas požymis – table.
+
+Suformuotos dvi klasifikavimo taisyklės:
+
+- Jeigu table < 57.55 %, prognozuojama Ideal klasė.
+- Jeigu table >= 57.55 %, prognozuojama Premium klasė.
+
+#### 19.3. Galutinių mazgų analizė
+
+| Rodiklis | Kairysis mazgas | Dešinysis mazgas |
+|---|---:|---:|
+| Prognozuojama klasė | Ideal | Premium |
+| Mokymo objektų skaičius | 1714 | 1471 |
+| Mokymo objektų dalis | 53.81 % | 46.19 % |
+| Ideal objektų skaičius | 1517 | 75 |
+| Premium objektų skaičius | 197 | 1396 |
+| P(Ideal) | 0.885064 | 0.050986 |
+| P(Premium) | 0.114936 | 0.949014 |
+
+Kairiajame mazge dominuoja Ideal klasės objektai,
+o dešiniajame – Premium klasės objektai.
+
+Dešinysis mazgas pasižymi didesniu klasės grynumu:
+94.90 % šiame mazge esančių mokymo objektų
+priklauso Premium klasei.
+
+Kairiajame mazge Ideal klasės objektai sudaro
+88.51 % visų mazgo objektų.
+
+Mazguose esančių klasių proporcijos naudojamos
+kaip prognozuojamos priklausymo klasėms tikimybės.
+
+#### 19.4. Modelio interpretuojamumas
+
+| Modelio charakteristika | Reikšmė |
+|---|---:|
+| Maksimalus leistinas gylis | 5 |
+| Faktinis medžio gylis | 1 |
+| Bendras mazgų skaičius | 3 |
+| Galutinių mazgų skaičius | 2 |
+| Dalijimų skaičius | 1 |
+| Mokymui pateiktų požymių skaičius | 19 |
+| Dalijimui panaudotų požymių skaičius | 1 |
+| Testavimo Accuracy | 0.920000 |
+| Testavimo Macro-F1 | 0.919902 |
+| Testavimo ROC-AUC | 0.920000 |
+| Testavimo PR-AUC | 0.947056 |
+
+Galutinis modelis pasižymi paprasta struktūra
+ir aukštu interpretuojamumu.
+
+Nepaisant to, kad klasifikavimui naudojamas tik
+vienas požymis ir viena dalijimo riba, pasiekta
+aukšta klasifikavimo kokybė.
+
+Paprasta modelio struktūra taip pat paaiškina,
+kodėl ROC ir PR kreives sudaro tik trys taškai:
+modelis generuoja tik dvi skirtingas tikimybių
+reikšmes.
+
+#### 19.5. Sugeneruoti failai
+
+| Failas | Turinys |
+|---|---|
+| `dalijimo_riba.csv` | Normuota ir originali dalijimo riba bei normavimo parametrai |
+| `galutinis_medis.png` | Galutinio sprendimų medžio vizualizacija |
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika
