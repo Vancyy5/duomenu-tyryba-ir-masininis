@@ -1014,3 +1014,218 @@ cat("\nModelio failas sukurtas:",
     file.exists(
       "rezultatai/decision_tree/galutinis_modelis.rds"
     ), "\n")
+
+# 12. GALUTINIO MODELIO TESTAVIMAS --------------------------
+
+# 12.1. Testavimo imties paruošimas
+
+# Atrenkami testavimo imties objektai pagal bendrus
+# visų grupės narių testavimo indeksus
+dt_test_duom <- duom[test_idx, ]
+
+# Išsaugomos tikrosios testavimo objektų klasės
+# Jos bus naudojamos tik klasifikavimo kokybei įvertinti
+dt_y_test <- dt_test_duom$class
+
+# Testavimo požymiams taikoma anksčiau iš mokymo
+# imties nustatyta duomenų apdorojimo grandinė
+# Nauji apdorojimo parametrai neskaičiuojami
+dt_X_test <- taikyti_grandine(
+  dt_final_grandine,
+  dt_test_duom
+)
+
+# Patikrinama, ar išlaikyti visi testavimo objektai,
+# požymiai ir ar neliko trūkstamų reikšmių
+stopifnot(
+  nrow(dt_X_test) == 800,
+  length(dt_y_test) == 800,
+  ncol(dt_X_test) == ncol(dt_X_train),
+  identical(colnames(dt_X_test), colnames(dt_X_train)),
+  sum(is.na(dt_X_test)) == 0,
+  length(intersect(train_idx, test_idx)) == 0
+)
+
+# Testavimo imties informacijos išvedimas
+cat("\n--- GALUTINĖ TESTAVIMO IMTIS ---\n")
+
+cat("Pradinis testavimo objektų skaičius:",
+    nrow(dt_test_duom), "\n")
+
+cat("Galutinis testavimo objektų skaičius:",
+    nrow(dt_X_test), "\n")
+
+cat("Pašalintų objektų skaičius:",
+    nrow(dt_test_duom) - nrow(dt_X_test), "\n")
+
+cat("Požymių skaičius:",
+    ncol(dt_X_test), "\n")
+
+cat("\nKlasių pasiskirstymas:\n")
+print(table(dt_y_test))
+
+cat("\nTrūkstamų reikšmių skaičius:",
+    sum(is.na(dt_X_test)), "\n")
+# 12.2. TESTAVIMO OBJEKTŲ KLASIFIKAVIMAS --------------------
+
+# Apskaičiuojamos testavimo objektų priklausymo
+# Premium klasei tikimybės ir matuojamas prognozavimo laikas
+dt_test_laikas <- system.time({
+  
+  dt_prob_test <- prognozuoti_dt(
+    dt_final_modelis,
+    dt_X_test
+  )
+  
+  # Pagal 0.5 tikimybės slenkstį priskiriamos klasės
+  dt_pred_test <- factor(
+    ifelse(dt_prob_test >= 0.5, "Premium", "Ideal"),
+    levels = KLASES
+  )
+  
+})[["elapsed"]]
+
+# Patikrinama, ar visiems objektams gautos prognozės
+# ir ar tikimybių reikšmės patenka į intervalą [0, 1]
+stopifnot(
+  length(dt_prob_test) == 800,
+  length(dt_pred_test) == 800,
+  all(is.finite(dt_prob_test)),
+  all(dt_prob_test >= 0 & dt_prob_test <= 1),
+  !anyNA(dt_pred_test)
+)
+
+# Apskaičiuojamas vidutinis vieno objekto
+# klasifikavimo laikas sekundėmis
+dt_vieno_objekto_laikas <- dt_test_laikas / nrow(dt_X_test)
+
+# Rezultatų išvedimas
+cat("\n--- TESTAVIMO OBJEKTŲ KLASIFIKAVIMAS ---\n")
+
+cat("Klasifikuotų objektų skaičius:",
+    length(dt_pred_test), "\n")
+
+cat("Bendras prognozavimo laikas:",
+    dt_test_laikas, "s\n")
+
+cat("Vidutinis vieno objekto prognozavimo laikas:",
+    dt_vieno_objekto_laikas, "s\n")
+
+cat("\nPrognozuotų klasių pasiskirstymas:\n")
+print(table(dt_pred_test))
+
+# Išvedamos unikalios priklausymo Premium klasei
+# tikimybės ir jų pasikartojimo dažniai
+cat("\nPrognozuojamų tikimybių pasiskirstymas:\n")
+print(table(dt_prob_test))
+
+# Suskaičiuojamos teisingos ir klaidingos prognozės
+cat("\nTeisingai klasifikuota:",
+    sum(dt_pred_test == dt_y_test), "\n")
+
+cat("Klaidingai klasifikuota:",
+    sum(dt_pred_test != dt_y_test), "\n")
+
+# 13. TESTAVIMO KOKYBĖS RODIKLIAI --------------------------
+
+# 13.1. Bendrieji klasifikavimo kokybės rodikliai
+
+# Naudojant tikrąsias testavimo klases ir modelio
+# prognozuotas tikimybes apskaičiuojami kokybės rodikliai
+dt_test_metrikos <- metrikos(
+  dt_y_test,
+  dt_prob_test
+)
+
+# Išvedami visi apskaičiuoti klasifikavimo rodikliai
+cat("\n--- GALUTINIO MODELIO TESTAVIMO REZULTATAI ---\n")
+
+print(round(dt_test_metrikos, 6))
+
+# Sudaroma pagrindinių klasifikavimo kokybės rodiklių lentelė
+dt_test_bendri <- data.frame(
+  rodiklis = c(
+    "Accuracy",
+    "Macro-F1",
+    "Balanced Accuracy"
+  ),
+  reiksme = c(
+    dt_test_metrikos["accuracy"],
+    dt_test_metrikos["macro_F1"],
+    dt_test_metrikos["balanced_accuracy"]
+  ),
+  row.names = NULL
+)
+
+# Pagrindinių rodiklių išvedimas
+cat("\n--- BENDRIEJI TESTAVIMO RODIKLIAI ---\n")
+
+print(dt_test_bendri)
+
+# Bendrųjų rodiklių išsaugojimas CSV faile
+write.csv(
+  dt_test_bendri,
+  "rezultatai/decision_tree/testavimas_bendri.csv",
+  row.names = FALSE
+)
+
+# Apskaičiuojamas testavimo ir CV Macro-F1 skirtumas
+dt_test_cv_skirtumas <-
+  dt_test_metrikos["macro_F1"] -
+  dt_geriausias$macro_F1_vid
+
+cat("\nTestavimo ir CV Macro-F1 skirtumas:",
+    round(dt_test_cv_skirtumas, 6), "\n")
+# 13.2. ATSKIRŲ KLASIŲ KOKYBĖS RODIKLIAI -------------------
+
+# Sudaroma atskirų klasių klasifikavimo kokybės lentelė
+dt_test_klasiu <- data.frame(
+  
+  # Tiriamos klasės
+  klase = c("Ideal", "Premium"),
+  
+  # Preciziškumas – kokia dalis klasei priskirtų
+  # objektų iš tikrųjų priklauso tai klasei
+  precision = c(
+    dt_test_metrikos["precision_Ideal"],
+    dt_test_metrikos["precision_Premium"]
+  ),
+  
+  # Jautrumas – kokia dalis tikrųjų klasės objektų
+  # buvo teisingai atpažinti
+  recall = c(
+    dt_test_metrikos["recall_Ideal"],
+    dt_test_metrikos["recall_Premium"]
+  ),
+  
+  # F1 – preciziškumo ir jautrumo harmoninis vidurkis
+  F1 = c(
+    dt_test_metrikos["F1_Ideal"],
+    dt_test_metrikos["F1_Premium"]
+  ),
+  
+  # Support – tikrasis kiekvienos klasės objektų skaičius
+  support = c(
+    sum(dt_y_test == "Ideal"),
+    sum(dt_y_test == "Premium")
+  ),
+  
+  row.names = NULL
+)
+
+# Patikrinama, ar išlaikyti visi testavimo objektai
+stopifnot(
+  sum(dt_test_klasiu$support) == 800
+)
+
+# Atskirų klasių kokybės rodiklių išvedimas
+cat("\n--- ATSKIRŲ KLASIŲ TESTAVIMO RODIKLIAI ---\n")
+
+print(dt_test_klasiu)
+
+# Rezultatų išsaugojimas CSV faile
+write.csv(
+  dt_test_klasiu,
+  "rezultatai/decision_tree/testavimas_klasiu.csv",
+  row.names = FALSE
+)

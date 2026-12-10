@@ -722,6 +722,186 @@ Išlaikoma bendra grupės duomenų apdorojimo metodika.
 Anksčiau nustatytas galimo duomenų nutekėjimo
 šaltinis atkuriant klaidingas požymių reikšmes
 išlieka tyrimo ribotumu.
+
+### 14. Galutinio sprendimų medžio testavimas
+
+Parinkus optimalius hiperparametrus ir išmokius
+galutinį sprendimų medį, modelis vertinamas
+atskiroje testavimo imtyje.
+
+Testavimo objektai nebuvo naudojami klasifikatoriaus
+mokymui ir hiperparametrų parinkimui.
+
+#### 14.1. Testavimo imties paruošimas
+
+Testavimo imčiai taikoma iš visos mokymo imties
+nustatyta duomenų apdorojimo grandinė.
+
+Trūkstamos reikšmės užpildomos pagal mokymo imties
+medianas, o normavimui naudojami mokymo imtyje
+nustatyti parametrai.
+
+Testavimo imtyje ekstremalios išskirtys nešalinamos.
+
+| Rodiklis | Mokymo imtis | Testavimo imtis |
+|---|---:|---:|
+| Pradinis objektų skaičius | 3200 | 800 |
+| Pašalintos ekstremalios išskirtys | 15 | 0 |
+| Galutinis objektų skaičius | 3185 | 800 |
+| Požymių skaičius | 19 | 19 |
+| Ideal klasės objektų skaičius | 1592 | 400 |
+| Premium klasės objektų skaičius | 1593 | 400 |
+| Trūkstamų reikšmių skaičius | 0 | 0 |
+
+Testavimo imtyje išlaikyti visi 800 objektų,
+visi 19 požymių ir originalios klasių proporcijos.
+
+#### 14.2. Testavimo objektų klasifikavimas
+
+Naudojant išmokytą sprendimų medį, apskaičiuojamos
+testavimo objektų priklausymo Premium klasei
+tikimybės.
+
+Klasei priskirti naudojamas 0.5 tikimybės slenkstis:
+
+- Kai P(Premium) >= 0.5, prognozuojama Premium klasė.
+- Kai P(Premium) < 0.5, prognozuojama Ideal klasė.
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Klasifikuotų objektų skaičius | 800 |
+| Teisingai klasifikuoti objektai | 736 |
+| Klaidingai klasifikuoti objektai | 64 |
+| Teisingų prognozių dalis | 92 % |
+| Klaidingų prognozių dalis | 8 % |
+| Bendras prognozavimo laikas | 0.005 s |
+| Vidutinis vieno objekto prognozavimo laikas | 0.00000625 s |
+
+Prognozavimo laikas nustatytas vieno matavimo metu,
+todėl gali priklausyti nuo naudojamos kompiuterinės
+įrangos ir aplinkos apkrovos.
+
+#### 14.3. Prognozuotų klasių pasiskirstymas
+
+| Klasė | Tikrasis objektų skaičius | Prognozuotas objektų skaičius | Skirtumas |
+|---|---:|---:|---:|
+| Ideal | 400 | 428 | +28 |
+| Premium | 400 | 372 | -28 |
+
+Modelis dažniau prognozuoja Ideal klasę.
+Šiai klasei priskirta 28 objektais daugiau,
+negu iš tikrųjų yra testavimo imtyje.
+
+Kadangi galutinis sprendimų medis turi tik du
+galutinius mazgus, jis generuoja tik dvi skirtingas
+priklausymo Premium klasei tikimybes.
+
+| P(Premium) | Prognozuojama klasė | Objektų skaičius |
+|---:|---|---:|
+| 0.114936 | Ideal | 428 |
+| 0.949014 | Premium | 372 |
+
+### 15. Testavimo klasifikavimo kokybės rodikliai
+
+#### 15.1. Bendrieji klasifikavimo kokybės rodikliai
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Accuracy | 0.920000 |
+| Macro-F1 | 0.919902 |
+| Balanced Accuracy | 0.920000 |
+| ROC-AUC | 0.920000 |
+
+Pagrindinės tyrimo metrikos Macro-F1 reikšmė
+testavimo imtyje siekia 0.919902.
+
+Bendras klasifikavimo tikslumas siekia 92 %.
+
+Accuracy ir Balanced Accuracy reikšmės sutampa,
+nes testavimo imtyje abi klasės turi vienodą
+objektų skaičių.
+
+#### 15.2. Kryžminės validacijos, mokymo ir testavimo rezultatų palyginimas
+
+| Rodiklis | CV vidurkis | Mokymo imtis | Testavimo imtis |
+|---|---:|---:|---:|
+| Accuracy | 0.914375 | 0.914600 | 0.920000 |
+| Macro-F1 | 0.914234 | 0.914476 | 0.919902 |
+| Balanced Accuracy | 0.914375 | 0.914612 | 0.920000 |
+| ROC-AUC | 0.921790 | 0.914612 | 0.920000 |
+| Recall Ideal | 0.945000 | 0.952889 | 0.955000 |
+| Recall Premium | 0.883750 | 0.876334 | 0.885000 |
+
+Testavimo ir kryžminės validacijos Macro-F1 skirtumas:
+
+0.919902 - 0.914234 = 0.005668.
+
+Testavimo Macro-F1 yra 0.567 procentinio punkto
+didesnis už kryžminės validacijos vidurkį.
+
+Testavimo imtyje klasifikavimo kokybė nesumažėjo.
+Tai rodo, kad pagal gautus rezultatus ryškių
+modelio persimokymo požymių nenustatyta.
+
+Šiek tiek geresni testavimo rezultatai gali būti
+susiję su konkrečios testavimo imties objektų
+pasiskirstymu ir klasifikavimo sudėtingumu.
+
+#### 15.3. Atskirų klasių klasifikavimo kokybės rodikliai
+
+| Klasė | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Ideal | 0.892523 | 0.955000 | 0.922705 | 400 |
+| Premium | 0.951613 | 0.885000 | 0.917098 | 400 |
+
+Ideal klasės jautrumas siekia 95.5 %, o Premium
+klasės – 88.5 %.
+
+Modelis geriau atpažįsta Ideal klasės objektus,
+tačiau Premium klasės prognozės pasižymi didesniu
+preciziškumu.
+
+Premium klasės Precision siekia 95.16 %,
+o Ideal klasės – 89.25 %.
+
+Abiejų klasių F1 rodikliai yra panašūs,
+jų skirtumas siekia apie 0.56 procentinio punkto.
+
+#### 15.4. Tarpinės testavimo išvados
+
+1. Galutinis sprendimų medis teisingai klasifikavo
+   736 iš 800 testavimo objektų.
+
+2. Testavimo Accuracy ir Balanced Accuracy siekia 0.92.
+
+3. Pagrindinės tyrimo metrikos Macro-F1 reikšmė
+   siekia 0.919902.
+
+4. Testavimo rezultatai yra šiek tiek geresni
+   už kryžminės validacijos rezultatus.
+
+5. Ryškių persimokymo požymių nenustatyta.
+
+6. Modelis pasižymi didesniu Ideal klasės jautrumu
+   ir didesniu Premium klasės preciziškumu.
+
+7. Nepaisant labai paprastos medžio struktūros
+   ir tik vieno dalijimui naudojamo požymio,
+   pasiekta aukšta klasifikavimo kokybė.
+
+8. Išlieka anksčiau nustatytas tyrimo ribotumas,
+   susijęs su klasių žymių naudojimu atkuriant
+   klaidingas požymių reikšmes bendroje grupės
+   duomenų apdorojimo grandinėje.
+
+#### 15.5. Sugeneruoti rezultatų failai
+
+| Failas | Turinys |
+|---|---|
+| `testavimas_bendri.csv` | Bendrieji testavimo kokybės rodikliai |
+| `testavimas_klasiu.csv` | Atskirų klasių klasifikavimo kokybės rodikliai |
+
+Failai saugomi aplanke `rezultatai/decision_tree/`.
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika
