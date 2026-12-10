@@ -1310,6 +1310,125 @@ reikšmes.
 |---|---|
 | `dalijimo_riba.csv` | Normuota ir originali dalijimo riba bei normavimo parametrai |
 | `galutinis_medis.png` | Galutinio sprendimų medžio vizualizacija |
+### 20. Požymių svarbos analizė
+
+Siekiant nustatyti svarbiausius klasifikavimo
+požymius, atlikta galutinio sprendimų medžio
+požymių svarbos analizė.
+
+Naudojamos rpart algoritmo apskaičiuotos
+variable.importance reikšmės.
+
+Santykinė požymio svarba apskaičiuojama
+absoliučią požymio svarbą padalijus iš bendros
+visų požymių svarbos ir padauginus iš 100 %.
+
+#### 20.1. Požymių svarbos rezultatai
+
+| Požymis | Absoliuti svarba | Santykinė svarba (%) | Naudotas pagrindiniam dalijimui |
+|---|---:|---:|---|
+| table | 1101.4324 | 36.0274 | Taip |
+| table_depth_ratio | 867.0692 | 28.3615 | Ne |
+| carat_per_volume | 289.0231 | 9.4538 | Ne |
+| length_width_ratio | 271.0527 | 8.8660 | Ne |
+| depth_ratio | 265.0626 | 8.6701 | Ne |
+| dimension_cv | 263.5651 | 8.6211 | Ne |
+| carat | 0 | 0 | Ne |
+| depth | 0 | 0 | Ne |
+| price | 0 | 0 | Ne |
+| x | 0 | 0 | Ne |
+| y | 0 | 0 | Ne |
+| z | 0 | 0 | Ne |
+| volume_xyz | 0 | 0 | Ne |
+| area_xy | 0 | 0 | Ne |
+| area_xz | 0 | 0 | Ne |
+| area_yz | 0 | 0 | Ne |
+| mean_dimension | 0 | 0 | Ne |
+| price_per_carat | 0 | 0 | Ne |
+| price_per_volume | 0 | 0 | Ne |
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Bendras požymių skaičius | 19 |
+| Požymiai su teigiama svarba | 6 |
+| Požymiai su nuline svarba | 13 |
+| Pagrindiniam dalijimui naudoti požymiai | 1 |
+| Bendra santykinė svarba | 100 % |
+
+#### 20.2. Požymių svarbos vizualizacija
+
+![Sprendimų medžio požymių svarba](grafikai/decision_tree/pozymiu_svarba.png)
+
+Mėlyna spalva pažymėtas požymis, naudojamas
+pagrindiniam sprendimų medžio dalijimui.
+
+Pilka spalva pažymėti kiti požymiai,
+kuriems algoritmas priskyrė svarbą.
+
+Grafike pateikiami visi 19 požymių,
+įskaitant požymius su nuline svarba.
+
+#### 20.3. Pakaitinių dalijimo požymių analizė
+
+Nors galutinis sprendimų medis pagrindiniam
+dalijimui naudoja tik table požymį,
+teigiama svarba priskirta šešiems požymiams.
+
+Taip yra todėl, kad rpart požymių svarbos
+skaičiavimo metodika įvertina ir pakaitinius
+dalijimo požymius (angl. surrogate splits).
+
+Pakaitiniai požymiai gali atkartoti pagrindinio
+požymio atliekamą objektų padalijimą.
+
+Didžiausia svarba priskirta table požymiui
+(36.03 %), kuris naudojamas pagrindiniam
+sprendimų medžio dalijimui.
+
+Antras pagal svarbą yra table_depth_ratio
+(28.36 %). Šis požymis tiesiogiai susijęs
+su table požymiu, nes apskaičiuojamas
+kaip table ir depth santykis.
+
+Bendra šių dviejų požymių santykinė svarba
+siekia 64.39 %.
+
+#### 20.4. Požymių svarbos analizės išvados
+
+1. Svarbiausias klasifikavimo požymis yra table.
+
+2. Galutiniame sprendimų medyje pagrindiniam
+   dalijimui naudojamas tik vienas požymis,
+   tačiau teigiama svarba priskirta šešiems.
+
+3. Didžiausia svarba priskirta požymiams,
+   susijusiems su deimanto geometrinėmis
+   proporcijomis.
+
+4. Kainos, svorio ir absoliučių geometrinių
+   matmenų požymiams galutinis modelis
+   nepriskyrė svarbos.
+
+5. Gauti rezultatai atitinka ankstesnę požymių
+   informatyvumo analizę, kurioje table
+   pasižymėjo didžiausiu individualiu ROC-AUC.
+
+6. Nulinė požymio svarba nereiškia, kad požymis
+   apskritai yra neinformatyvus. Tai reiškia,
+   kad konkrečiame išmokytame sprendimų medyje
+   jam nebuvo priskirta svarba.
+
+7. Santykinės svarbos reikšmės neparodo tiesioginio
+   požymių indėlio į klasifikavimo tikslumą
+   procentais.
+
+#### 20.5. Sugeneruoti failai
+
+| Failas | Turinys |
+|---|---|
+| `pozymiu_svarba.csv` | Visų 19 požymių absoliuti ir santykinė svarba |
+| `pozymiu_svarba.png` | Požymių svarbos vizualizacija |
+
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

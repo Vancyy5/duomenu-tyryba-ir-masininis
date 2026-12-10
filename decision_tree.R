@@ -1971,3 +1971,154 @@ ggsave(
   dpi = 300,
   bg = "white"
 )
+# 18. POŽYMIŲ SVARBOS ANALIZĖ ------------------------------
+
+# 18.1. Požymių svarbos skaičiavimas
+
+# Iš galutinio sprendimų medžio paimamos
+# algoritmo apskaičiuotos požymių svarbos reikšmės
+dt_importance <- dt_final_modelis$variable.importance
+
+# Sudaroma visų 19 požymių lentelė
+dt_pozymiu_svarba <- data.frame(
+  pozymis = pozymiai,
+  svarba = 0
+)
+
+# Priskiriamos modelio apskaičiuotos svarbos reikšmės
+# Požymiams, kuriems svarba neapskaičiuota, paliekamas 0
+dt_pozymiu_svarba$svarba <- as.numeric(
+  dt_importance[dt_pozymiu_svarba$pozymis]
+)
+
+dt_pozymiu_svarba$svarba[
+  is.na(dt_pozymiu_svarba$svarba)
+] <- 0
+
+# Apskaičiuojama santykinė kiekvieno požymio svarba
+# procentais nuo bendros visų požymių svarbos
+dt_pozymiu_svarba$svarba_proc <-
+  dt_pozymiu_svarba$svarba /
+  sum(dt_pozymiu_svarba$svarba) * 100
+
+# Nustatoma, kurie požymiai realiai panaudoti
+# pagrindiniams sprendimų medžio dalijimams
+dt_naudoti_pozymiai <- unique(
+  dt_final_modelis$frame$var[
+    dt_final_modelis$frame$var != "<leaf>"
+  ]
+)
+
+# Pažymima, ar požymis panaudotas galutiniame medyje
+dt_pozymiu_svarba$naudotas_dalijimui <-
+  dt_pozymiu_svarba$pozymis %in% dt_naudoti_pozymiai
+
+# Požymiai surikiuojami pagal svarbą mažėjimo tvarka
+dt_pozymiu_svarba <- dt_pozymiu_svarba %>%
+  arrange(desc(svarba))
+
+# Rezultatų išvedimas
+cat("\n--- POŽYMIŲ SVARBOS ANALIZĖ ---\n")
+
+print(dt_pozymiu_svarba, row.names = FALSE)
+
+cat("\nBendras požymių skaičius:",
+    nrow(dt_pozymiu_svarba), "\n")
+
+cat("Požymių su teigiama svarba skaičius:",
+    sum(dt_pozymiu_svarba$svarba > 0), "\n")
+
+cat("Požymių, panaudotų dalijimui, skaičius:",
+    length(dt_naudoti_pozymiai), "\n")
+
+cat("Bendra santykinė svarba:",
+    sum(dt_pozymiu_svarba$svarba_proc), "%\n")
+
+# Rezultatų išsaugojimas CSV faile
+write.csv(
+  dt_pozymiu_svarba,
+  "rezultatai/decision_tree/pozymiu_svarba.csv",
+  row.names = FALSE
+)
+# 18.2. POŽYMIŲ SVARBOS VIZUALIZACIJA ----------------------
+
+# Paruošiami duomenys vizualizacijai
+dt_svarba_grafikui <- dt_pozymiu_svarba
+
+# Požymiai surikiuojami pagal santykinę svarbą
+dt_svarba_grafikui$pozymis <- factor(
+  dt_svarba_grafikui$pozymis,
+  levels = rev(dt_svarba_grafikui$pozymis)
+)
+
+# Pagrindiniam dalijimui naudojamas požymis
+# išskiriamas mėlyna spalva, kiti – pilka
+dt_svarba_grafikui$spalva <- ifelse(
+  dt_svarba_grafikui$naudotas_dalijimui,
+  "#2878B5",
+  "#9CA3AF"
+)
+
+# Sudaromas požymių svarbos grafikas
+g_pozymiu_svarba <- ggplot(
+  dt_svarba_grafikui,
+  aes(
+    x = pozymis,
+    y = svarba_proc,
+    fill = spalva
+  )
+) +
+  
+  # Nubraižomi požymių svarbos stulpeliai
+  geom_col(
+    width = 0.7,
+    show.legend = FALSE
+  ) +
+  
+  # Prie kiekvieno požymio pateikiama svarba procentais
+  geom_text(
+    aes(label = sprintf("%.2f %%", svarba_proc)),
+    hjust = -0.15,
+    size = 3.5
+  ) +
+  
+  # Naudojamos iš anksto nustatytos spalvos
+  scale_fill_identity(guide = "none") +
+  
+  # Paliekama vietos procentinėms etiketėms
+  scale_y_continuous(
+    limits = c(0, 42),
+    breaks = seq(0, 40, 10)
+  ) +
+  
+  # Stulpeliai išdėstomi horizontaliai
+  coord_flip() +
+  
+  labs(
+    title = "Sprendimų medžio požymių svarba",
+    subtitle = "19 požymių | 6 požymiai su teigiama svarba",
+    x = "Požymis",
+    y = "Santykinė svarba (%)",
+    caption = "Mėlyna spalva – pagrindiniam dalijimui naudotas požymis"
+  ) +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.y = element_blank(),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_pozymiu_svarba)
+
+# Grafiko išsaugojimas PNG formatu
+ggsave(
+  filename = "grafikai/decision_tree/pozymiu_svarba.png",
+  plot = g_pozymiu_svarba,
+  width = 10,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
