@@ -1064,6 +1064,139 @@ yra ribotos.
 |---|---|
 | `ROC_taskai.csv` | ROC kreivės taškai ir slenksčiai |
 | `ROC_kreive.png` | ROC kreivės vizualizacija |
+
+### 18. PR kreivės ir PR-AUC analizė
+
+Siekiant papildomai įvertinti galutinio sprendimų
+medžio klasifikavimo kokybę, sudaryta Precision-Recall
+(PR) kreivė, naudojant testavimo imties objektų
+prognozuotas tikimybes.
+
+Teigiama klase laikoma Premium.
+
+PR kreivė parodo preciziškumo priklausomybę
+nuo jautrumo, keičiant klasifikavimo slenkstį.
+
+#### 18.1. PR kreivės taškai
+
+| Slenkstis | TP | FP | FN | Precision | Recall |
+|---:|---:|---:|---:|---:|---:|
+| Inf | 0 | 0 | 400 | 1.000000 | 0.000 |
+| 0.949014 | 354 | 18 | 46 | 0.951613 | 0.885 |
+| 0.114936 | 400 | 400 | 0 | 0.500000 | 1.000 |
+
+Kadangi galutinis sprendimų medis generuoja tik dvi
+skirtingas tikimybių reikšmes, PR kreivę sudaro
+trys taškai.
+
+Pradiniame kreivės taške naudojama sutartinė
+Precision = 1 reikšmė, nes nė vienas objektas
+dar nėra priskirtas teigiamai klasei.
+
+#### 18.2. PR-AUC skaičiavimas
+
+Plotas po PR kreive apskaičiuojamas trapecijų metodu:
+
+$$
+PR\text{-}AUC =
+\sum_{i=1}^{n-1}
+(R_{i+1}-R_i)\frac{P_i+P_{i+1}}{2}
+$$
+
+Čia R – jautrumas (Recall), P – preciziškumas
+(Precision), n – kreivės taškų skaičius.
+
+Pirmosios trapecijos plotas:
+
+$$
+S_1 = (0.885-0)\frac{1+0.951613}{2}
+\approx 0.863589
+$$
+
+Antrosios trapecijos plotas:
+
+$$
+S_2 = (1-0.885)\frac{0.951613+0.5}{2}
+\approx 0.083468
+$$
+
+Bendras plotas po PR kreive:
+
+$$
+PR\text{-}AUC = S_1+S_2 \approx 0.947056
+$$
+
+#### 18.3. PR kreivės vizualizacija
+
+![Sprendimų medžio PR kreivė](grafikai/decision_tree/PR_kreive.png)
+
+Grafike:
+
+- Mėlyna linija – sprendimų medžio PR kreivė.
+- Geltonas taškas – klasifikavimo rezultatas,
+  atitinkantis naudojamą 0.5 tikimybės slenkstį.
+- Punktyrinė linija – atsitiktinio klasifikatoriaus
+  atskaitos reikšmė.
+- Nuspalvinta sritis – plotas po PR kreive.
+
+Atsitiktinio klasifikatoriaus atskaitos reikšmė
+lygi teigiamos klasės objektų daliai testavimo
+imtyje:
+
+400 / 800 = 0.5.
+
+#### 18.4. PR-AUC rezultatų analizė
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| PR-AUC | 0.947056 |
+| Atsitiktinio klasifikatoriaus atskaita | 0.500000 |
+| PR kreivės taškų skaičius | 3 |
+| Unikalių prognozuotų tikimybių skaičius | 2 |
+
+Gauta PR-AUC reikšmė yra gerokai didesnė už
+atsitiktinio klasifikatoriaus atskaitos reikšmę.
+
+Naudojant pasirinktą klasifikavimo slenkstį,
+modelis atpažįsta 88.5 % Premium klasės objektų,
+išlaikydamas 95.16 % preciziškumą.
+
+Sumažinus klasifikavimo slenkstį tiek, kad visi
+objektai būtų priskirti Premium klasei,
+jautrumas padidėja iki 1, tačiau preciziškumas
+sumažėja iki 0.5.
+
+Dėl paprastos medžio struktūros galimų
+klasifikavimo slenksčių rezultatų įvairovė
+yra ribota.
+
+#### 18.5. ROC-AUC ir PR-AUC apibendrinimas
+
+| Rodiklis | Testavimo reikšmė | Atsitiktinio klasifikatoriaus atskaita |
+|---|---:|---:|
+| ROC-AUC | 0.920000 | 0.500000 |
+| PR-AUC | 0.947056 | 0.500000 |
+
+Abiejų kreivių plotai yra dideli, palyginti
+su atitinkamomis atsitiktinio klasifikatoriaus
+atskaitos reikšmėmis.
+
+Nepaisant paprastos sprendimų medžio struktūros,
+modelis pasižymi geru gebėjimu atskirti klases
+ir aukštu Premium klasės preciziškumu.
+
+PR-AUC apskaičiuotas trapecijų metodu.
+Dėl nedidelio kreivės taškų skaičiaus rezultatas
+priklauso nuo tiesinės interpoliacijos ir
+sutartinio pradinio kreivės taško.
+
+#### 18.6. Sugeneruoti failai
+
+| Failas | Turinys |
+|---|---|
+| `PR_taskai.csv` | PR kreivės taškai ir slenksčiai |
+| `PR_kreive.png` | PR kreivės vizualizacija |
+| `auc.csv` | ROC-AUC ir PR-AUC rezultatų suvestinė |
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

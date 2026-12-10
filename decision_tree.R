@@ -1537,3 +1537,218 @@ ggsave(
   height = 6,
   dpi = 300
 )
+# 16. PR KREIVĖ IR PR-AUC ---------------------------------
+
+# 16.1. PR kreivės taškų ir PR-AUC skaičiavimas
+
+# Premium klasė laikoma teigiama klase
+dt_teigiama <- dt_y_test == "Premium"
+
+# Bendras teigiamos klasės objektų skaičius
+dt_teigiamu_n <- sum(dt_teigiama)
+
+# Unikalios prognozuotos tikimybės surikiuojamos
+# mažėjimo tvarka
+dt_pr_slenksciai <- sort(
+  unique(dt_prob_test),
+  decreasing = TRUE
+)
+
+# Pridedamas pradinis slenkstis, kai nė vienas
+# objektas dar nepriskiriamas teigiamai klasei
+dt_pr_slenksciai <- c(Inf, dt_pr_slenksciai)
+
+# Kiekvienam slenksčiui apskaičiuojami PR kreivės taškai
+dt_pr_taskai <- bind_rows(
+  lapply(dt_pr_slenksciai, function(slenkstis) {
+    
+    # Nustatoma, kurie objektai priskiriami Premium klasei
+    prognoze <- dt_prob_test >= slenkstis
+    
+    # Teisingai teigiamos prognozės
+    TP <- sum(prognoze & dt_teigiama)
+    
+    # Klaidingai teigiamos prognozės
+    FP <- sum(prognoze & !dt_teigiama)
+    
+    # Klaidingai neigiamos prognozės
+    FN <- sum(!prognoze & dt_teigiama)
+    
+    # Apskaičiuojamas preciziškumas
+    # Pradiniame kreivės taške naudojama
+    # sutartinė Precision = 1 reikšmė
+    precision <- if (TP + FP == 0) {
+      1
+    } else {
+      TP / (TP + FP)
+    }
+    
+    # Apskaičiuojamas jautrumas
+    recall <- TP / (TP + FN)
+    
+    # Išsaugomi konkretaus slenksčio rezultatai
+    data.frame(
+      slenkstis = slenkstis,
+      TP = TP,
+      FP = FP,
+      FN = FN,
+      precision = precision,
+      recall = recall
+    )
+  })
+)
+
+# PR-AUC apskaičiuojamas trapecijų metodu
+dt_pr_auc <- sum(
+  diff(dt_pr_taskai$recall) *
+    (
+      head(dt_pr_taskai$precision, -1) +
+        tail(dt_pr_taskai$precision, -1)
+    ) / 2
+)
+
+# Atsitiktinio klasifikatoriaus PR atskaitos reikšmė
+# Lygi teigiamos klasės daliai testavimo imtyje
+dt_pr_baseline <- mean(dt_teigiama)
+
+# Patikrinama, ar PR-AUC patenka į intervalą [0, 1]
+stopifnot(
+  is.finite(dt_pr_auc),
+  dt_pr_auc >= 0,
+  dt_pr_auc <= 1
+)
+
+# Rezultatų išvedimas
+cat("\n--- PR KREIVĖS TAŠKAI ---\n")
+print(dt_pr_taskai)
+
+cat("\nPR-AUC:", round(dt_pr_auc, 6), "\n")
+
+cat("PR kreivės taškų skaičius:",
+    nrow(dt_pr_taskai), "\n")
+
+cat("Atsitiktinio klasifikatoriaus atskaita:",
+    dt_pr_baseline, "\n")
+
+# PR kreivės taškų išsaugojimas
+write.csv(
+  dt_pr_taskai,
+  "rezultatai/decision_tree/PR_taskai.csv",
+  row.names = FALSE
+)
+# 16.2. PR KREIVĖS VIZUALIZACIJA ---------------------------
+
+# Sudaromas Precision-Recall kreivės grafikas
+g_pr <- ggplot(
+  dt_pr_taskai,
+  aes(x = recall, y = precision)
+) +
+  
+  # Atsitiktinio klasifikatoriaus atskaitos linija
+  # Lygi Premium klasės objektų daliai testavimo imtyje
+  geom_hline(
+    yintercept = dt_pr_baseline,
+    linetype = "dashed",
+    color = "gray50",
+    linewidth = 0.8
+  ) +
+  
+  # Nuspalvinamas plotas po PR kreive
+  geom_area(
+    fill = "#2878B5",
+    alpha = 0.12
+  ) +
+  
+  # Nubraižoma PR kreivė
+  geom_line(
+    color = "#2878B5",
+    linewidth = 1.2
+  ) +
+  
+  # Pažymimi visi PR kreivės taškai
+  geom_point(
+    color = "#2878B5",
+    size = 3
+  ) +
+  
+  # Pažymimas taškas, atitinkantis modelio
+  # klasifikavimo rezultatus naudojant 0.5 slenkstį
+  geom_point(
+    data = dt_pr_taskai %>%
+      filter(
+        near(recall, dt_test_metrikos["recall_Premium"]),
+        near(precision, dt_test_metrikos["precision_Premium"])
+      ),
+    shape = 21,
+    fill = "#FFD700",
+    color = "black",
+    size = 4
+  ) +
+  
+  # Grafike pateikiama PR-AUC reikšmė
+  annotate(
+    "text",
+    x = 0.5,
+    y = 0.25,
+    label = sprintf("PR-AUC = %.4f", dt_pr_auc),
+    size = 5,
+    fontface = "bold",
+    color = "#2878B5"
+  ) +
+  
+  # Nustatomos abiejų ašių ribos
+  scale_x_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2)
+  ) +
+  
+  scale_y_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2)
+  ) +
+  
+  labs(
+    title = "Sprendimų medžio PR kreivė",
+    subtitle = "Testavimo imtis: 800 objektų | Teigiama klasė: Premium",
+    x = "Recall (jautrumas)",
+    y = "Precision (preciziškumas)",
+    caption = "Punktyrinė linija – atsitiktinio klasifikatoriaus atskaita"
+  ) +
+  
+  # Užtikrinamas vienodas abiejų ašių mastelis
+  coord_fixed() +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_pr)
+
+# PR kreivės grafiko išsaugojimas
+ggsave(
+  filename = "grafikai/decision_tree/PR_kreive.png",
+  plot = g_pr,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+# Abiejų kreivių AUC rezultatų suvestinė
+dt_auc_suvestine <- data.frame(
+  rodiklis = c("ROC-AUC", "PR-AUC"),
+  reiksme = c(dt_roc_auc, dt_pr_auc)
+)
+
+# AUC rezultatų išvedimas
+print(dt_auc_suvestine)
+
+# AUC rezultatų išsaugojimas bendrame CSV faile
+write.csv(
+  dt_auc_suvestine,
+  "rezultatai/decision_tree/auc.csv",
+  row.names = FALSE
+)
