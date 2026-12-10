@@ -1429,6 +1429,304 @@ siekia 64.39 %.
 | `pozymiu_svarba.csv` | Visų 19 požymių absoliuti ir santykinė svarba |
 | `pozymiu_svarba.png` | Požymių svarbos vizualizacija |
 
+### 21. Klaidingai klasifikuotų objektų analizė
+
+Siekiant nustatyti galimas klasifikavimo klaidų
+priežastis, atlikta išsami klaidingai klasifikuotų
+testavimo objektų analizė.
+
+Požymių reikšmės grąžintos į originalią skalę
+naudojant mokymo imtyje nustatytus normavimo
+parametrus.
+
+Analizuojamos apdorotos požymių reikšmės,
+pateiktos originaliais matavimo vienetais.
+
+#### 21.1. Klaidų pasiskirstymas
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Testavimo objektų skaičius | 800 |
+| Teisingai klasifikuoti objektai | 736 |
+| Klaidingai klasifikuoti objektai | 64 |
+| Ideal priskirta Premium | 18 |
+| Premium priskirta Ideal | 46 |
+| Bendra klaidų dalis | 8 % |
+
+Didžiąją dalį klasifikavimo klaidų sudaro
+Premium objektų priskyrimas Ideal klasei.
+
+Kadangi galutinis sprendimų medis pagrindiniam
+dalijimui naudoja tik table požymį,
+išsamiau analizuojamas šio požymio pasiskirstymas.
+
+#### 21.2. Teisingai ir klaidingai klasifikuotų objektų palyginimas
+
+| Tikroji klasė | Klasifikavimo rezultatas | n | Mediana | IQR | Min. | Maks. |
+|---|---|---:|---:|---:|---:|---:|
+| Ideal | Teisingai | 382 | 56 | 2 | 52 | 57 |
+| Ideal | Klaidingai | 18 | 58 | 1 | 58 | 60 |
+| Premium | Teisingai | 354 | 59 | 2 | 58 | 62 |
+| Premium | Klaidingai | 46 | 56 | 1 | 54 | 57.2 |
+
+Klaidingai klasifikuotų Ideal objektų table
+reikšmės yra didesnės negu teisingai
+klasifikuotų tos pačios klasės objektų.
+
+Klaidingai klasifikuotų Premium objektų table
+reikšmės yra mažesnės negu teisingai
+klasifikuotų Premium objektų.
+
+Visi klaidingai klasifikuoti Ideal objektai
+turi table reikšmes, didesnes už 57.55 %,
+o visi klaidingai klasifikuoti Premium objektai
+turi mažesnes reikšmes.
+
+#### 21.3. Svarbiausių požymių medianų palyginimas
+
+| Požymis | Ideal teisingai | Ideal klaidingai | Premium teisingai | Premium klaidingai |
+|---|---:|---:|---:|---:|
+| table | 56 | 58 | 59 | 56 |
+| length_width_ratio | 0.99535 | 0.99313 | 1.00627 | 1.00838 |
+| depth_ratio | 0.61799 | 0.61644 | 0.61137 | 0.62114 |
+| table_depth_ratio | 0.90468 | 0.94156 | 0.96534 | 0.90763 |
+| carat_per_volume | 0.006074 | 0.006153 | 0.006142 | 0.006095 |
+| dimension_cv | 0.20637 | 0.20733 | 0.21050 | 0.20453 |
+
+Klaidingai klasifikuotų Premium objektų
+table_depth_ratio mediana yra artima
+teisingai klasifikuotų Ideal objektų medianai.
+
+Tai rodo, kad klaidingai klasifikuoti objektai
+pagal kai kurias geometrines charakteristikas
+yra panašūs į kitos klasės objektus.
+
+#### 21.4. Klasių persidengimo vizualizacija
+
+![Ideal ir Premium klasių persidengimas](grafikai/decision_tree/table_pasiskirstymas.png)
+
+Ideal klasės objektų table reikšmės dažniausiai
+patenka į 55–57 % intervalą, o Premium klasės
+objektų – į 58–60 % intervalą.
+
+Raudona punktyrinė linija žymi galutinio
+sprendimų medžio dalijimo ribą – 57.55 %.
+
+Abiejų klasių požymio reikšmės persidengia,
+todėl naudojant vieną dalijimo taisyklę
+nepavyksta teisingai atskirti visų objektų.
+
+#### 21.5. Teisingai ir klaidingai klasifikuotų objektų boxplotai
+
+![Teisingai ir klaidingai klasifikuotų objektų palyginimas](grafikai/decision_tree/klaidu_boxplot.png)
+
+Grafike pateikiamos keturios objektų grupės.
+
+Klaidingai klasifikuotų Ideal objektų
+table reikšmės persidengia su teisingai
+klasifikuotų Premium objektų reikšmėmis.
+
+Klaidingai klasifikuotų Premium objektų
+mediana sutampa su teisingai klasifikuotų
+Ideal objektų mediana.
+
+Klaidingai klasifikuotų objektų tarpkvartilinis
+plotis siekia 1, o teisingai klasifikuotų – 2.
+
+Baltas rombas žymi grupės vidurkį,
+horizontali linija dėžutėje – medianą.
+
+#### 21.6. Atstumo iki dalijimo ribos analizė
+
+Atstumas iki klasifikavimo ribos apskaičiuojamas
+pagal formulę:
+
+$$
+d_i = |table_i - 57.55|
+$$
+
+Atstumas išreiškiamas procentiniais punktais.
+
+| Atstumas iki ribos | Klaidų skaičius | Visų klaidų dalis (%) |
+|---|---:|---:|
+| Iki 0.5 | 11 | 17.19 |
+| 0.5–1 | 18 | 28.12 |
+| 1–2 | 22 | 34.38 |
+| 2–3 | 6 | 9.38 |
+| Daugiau nei 3 | 7 | 10.94 |
+| Iš viso | 64 | 100 |
+
+![Klaidų pasiskirstymas pagal atstumą](grafikai/decision_tree/klaidu_atstumai.png)
+
+Iki vieno procentinio punkto atstumu nuo
+dalijimo ribos yra 29 klaidingi objektai,
+sudarantys 45.31 % visų klaidų.
+
+Iki dviejų procentinių punktų atstumu nuo
+ribos yra 51 objektas, sudarantis 79.69 %
+visų klaidų.
+
+Septyni klaidingai klasifikuoti objektai
+nuo ribos nutolę daugiau nei trimis
+procentiniais punktais.
+
+Tai rodo, kad klasifikavimo klaidos atsiranda
+ne tik dėl objektų buvimo arti dalijimo ribos.
+
+Pateikiamas visų klaidų pasiskirstymas,
+o ne klaidos tikimybė atskiruose atstumo
+intervaluose.
+
+#### 21.7. Penkių konkrečių klaidų pavyzdžiai
+
+Atrinkti penki skirtingi objektai, apimantys
+abiejų tipų klasifikavimo klaidas.
+
+Atrinkti arčiausiai ir toliausiai nuo dalijimo
+ribos esantys abiejų klasių klaidingi objektai
+bei vienas Premium objektas, kurio atstumas
+artimiausias šios klasės klaidų atstumo medianai.
+
+| ID | Tikroji klasė | Prognozuota klasė | Table | Atstumas iki ribos | Prognozuotos klasės tikimybė |
+|---:|---|---|---:|---:|---:|
+| 788 | Ideal | Premium | 58.0 | 0.45 | 0.949014 |
+| 1422 | Ideal | Premium | 60.0 | 2.45 | 0.949014 |
+| 1500 | Premium | Ideal | 57.2 | 0.35 | 0.885064 |
+| 3576 | Premium | Ideal | 54.0 | 3.55 | 0.885064 |
+| 221 | Premium | Ideal | 56.0 | 1.55 | 0.885064 |
+
+##### Bazinių požymių reikšmės
+
+| ID | carat | depth | table | price | x | y | z |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 788 | 1.16 | 62.6 | 58.0 | 6768 | 6.68 | 6.73 | 4.20 |
+| 1422 | 0.71 | 61.5 | 60.0 | 2432 | 5.70 | 5.74 | 3.52 |
+| 1500 | 2.01 | 61.2 | 57.2 | 18705 | 8.08 | 8.14 | 4.97 |
+| 3576 | 0.32 | 62.7 | 54.0 | 648 | 4.41 | 4.39 | 2.76 |
+| 221 | 0.72 | 62.7 | 56.0 | 3601 | 5.76 | 5.69 | 3.59 |
+
+##### Svarbiausių išvestinių požymių reikšmės
+
+| ID | table_depth_ratio | carat_per_volume | length_width_ratio | depth_ratio | dimension_cv |
+|---:|---:|---:|---:|---:|---:|
+| 788 | 0.926518 | 0.006144 | 0.992571 | 0.626398 | 0.201200 |
+| 1422 | 0.975610 | 0.006165 | 0.993031 | 0.615385 | 0.207998 |
+| 1500 | 0.934641 | 0.006149 | 0.992629 | 0.612824 | 0.209591 |
+| 3576 | 0.861244 | 0.005989 | 1.004556 | 0.627273 | 0.200644 |
+| 221 | 0.893142 | 0.006119 | 1.012302 | 0.627074 | 0.200835 |
+
+##### Individuali klaidų interpretacija
+
+**Objektas ID 788.**
+
+Ideal klasės objektas, kurio table reikšmė
+siekia 58 %. Objektas nuo ribos nutolęs
+tik 0.45 procentinio punkto, tačiau
+patenka į Premium klasei priskiriamą sritį.
+
+Tai ribinio objekto klasifikavimo klaida.
+
+**Objektas ID 1422.**
+
+Ideal klasės objekto table reikšmė siekia
+60 % ir gerokai viršija dalijimo ribą.
+
+Table_depth_ratio reikšmė taip pat artima
+teisingai klasifikuotų Premium objektų medianai.
+
+Objektas pagal šias geometrines charakteristikas
+yra panašus į Premium klasės objektus.
+
+**Objektas ID 1500.**
+
+Premium klasės objekto table reikšmė yra
+57.2 %. Objektas nuo dalijimo ribos nutolęs
+tik 0.35 procentinio punkto.
+
+Dėl mažesnės už ribą table reikšmės
+objektas priskiriamas Ideal klasei.
+
+**Objektas ID 3576.**
+
+Premium klasės objekto table reikšmė
+siekia tik 54 %. Atstumas iki dalijimo
+ribos yra 3.55 procentinio punkto.
+
+Table ir table_depth_ratio reikšmės
+patenka į teisingai klasifikuotų Ideal
+objektų reikšmių intervalus.
+
+Šis pavyzdys parodo, kad klaidos atsiranda
+ne tik arti klasifikavimo ribos.
+
+**Objektas ID 221.**
+
+Premium klasės objekto table reikšmė
+siekia 56 % ir sutampa su teisingai
+klasifikuotų Ideal objektų mediana.
+
+Table_depth_ratio reikšmė taip pat artimesnė
+Ideal klasės medianai negu Premium.
+
+Todėl pagal dalijimui naudojamą požymį
+objektas priskiriamas Ideal klasei.
+
+#### 21.8. Klaidų analizės išvados
+
+1. Pagrindinė klasifikavimo klaidų priežastis
+   yra Ideal ir Premium klasių table požymio
+   reikšmių persidengimas.
+
+2. Premium klasės objektai klaidingai
+   klasifikuojami dažniau negu Ideal.
+
+3. 79.69 % visų klaidų padaryta objektams,
+   esantiems ne daugiau kaip dviejų procentinių
+   punktų atstumu nuo dalijimo ribos.
+
+4. Klaidų pasitaiko ir klasifikuojant
+   nuo dalijimo ribos nutolusius objektus.
+
+5. Vien table požymio ir pasirinktos dalijimo
+   taisyklės nepakanka visiems objektams
+   teisingai atskirti.
+
+6. Dėl dviejų galutinių mazgų modelis
+   gali priskirti dideles klasių tikimybes
+   ir klaidingai klasifikuojamiems objektams.
+
+7. Nepaisant nustatytų ribotumų, paprastas
+   vieno dalijimo sprendimų medis pasiekė
+   92 % klasifikavimo tikslumą.
+
+8. Klaidų analizė yra aprašomoji.
+   Pagal testavimo rezultatus modelis
+   papildomai neoptimizuojamas.
+
+9. Kitų požymių analizė padeda paaiškinti
+   objektų panašumą į kitos klasės objektus,
+   tačiau neįrodo, kad jų panaudojimas
+   pagerintų klasifikavimo kokybę.
+
+#### 21.9. Sugeneruoti rezultatų failai
+
+| Failas | Turinys |
+|---|---|
+| `testavimo_prognozes.csv` | Visų 800 testavimo objektų prognozės ir požymiai |
+| `klaidingi_objektai.csv` | Visų 64 klaidingai klasifikuotų objektų informacija |
+| `klaidu_pozymiu_palyginimas.csv` | Visų 19 požymių aprašomoji statistika |
+| `atstumu_statistika.csv` | Atstumų iki dalijimo ribos statistika |
+| `klaidu_atstumai.csv` | Klaidų pasiskirstymas pagal atstumą |
+| `penki_klaidu_pavyzdziai.csv` | Penkių atrinktų klaidų pavyzdžių duomenys |
+
+#### 21.10. Sugeneruoti grafikai
+
+| Failas | Turinys |
+|---|---|
+| `table_pasiskirstymas.png` | Klasių persidengimo histograma |
+| `klaidu_boxplot.png` | Teisingai ir klaidingai klasifikuotų objektų boxplotai |
+| `klaidu_atstumai.png` | Klaidų pasiskirstymas pagal atstumą iki ribos |
+
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

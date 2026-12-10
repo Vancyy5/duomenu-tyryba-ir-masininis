@@ -2122,3 +2122,709 @@ ggsave(
   dpi = 300,
   bg = "white"
 )
+# 19. KLAIDINGAI KLASIFIKUOTŲ OBJEKTŲ ANALIZĖ -------------
+
+# 19.1. Klaidingai klasifikuotų objektų atrinkimas
+
+# Testavimo požymiai grąžinami į originalią skalę
+# Naudojami mokymo imtyje nustatyti normavimo parametrai
+dt_X_test_originalus <- sweep(
+  sweep(
+    dt_X_test,
+    2,
+    dt_final_grandine$sc_iqr,
+    "*"
+  ),
+  2,
+  dt_final_grandine$sc_med,
+  "+"
+)
+
+# Sudaroma visų testavimo objektų prognozių lentelė
+dt_test_prognozes <- data.frame(
+  
+  # Originalūs objektų identifikatoriai
+  id = dt_test_duom$id,
+  
+  # Tikrosios ir prognozuotos klasės
+  tikroji_klase = dt_y_test,
+  prognozuota_klase = dt_pred_test,
+  
+  # Modelio prognozuotos klasių tikimybės
+  prob_Ideal = 1 - dt_prob_test,
+  prob_Premium = dt_prob_test,
+  
+  # Tikimybė, priskirta modelio prognozuotai klasei
+  pasitikejimas = pmax(
+    dt_prob_test,
+    1 - dt_prob_test
+  ),
+  
+  # Pažymima, ar objektas klasifikuotas teisingai
+  teisinga = dt_y_test == dt_pred_test,
+  
+  # Pridedami visi 19 apdorotų požymių originalioje skalėje
+  as.data.frame(dt_X_test_originalus)
+)
+
+# Apskaičiuojamas table požymio atstumas
+# iki sprendimų medžio dalijimo ribos
+dt_test_prognozes$atstumas_iki_ribos <- abs(
+  dt_test_prognozes$table - dt_split_originalus
+)
+
+# Atrenkami tik klaidingai klasifikuoti objektai
+dt_klaidingi <- dt_test_prognozes %>%
+  filter(!teisinga) %>%
+  mutate(
+    klaidos_tipas = paste(
+      tikroji_klase,
+      prognozuota_klase,
+      sep = " -> "
+    )
+  )
+
+# Atrenkami teisingai klasifikuoti objektai
+dt_teisingi <- dt_test_prognozes %>%
+  filter(teisinga)
+
+# Patikrinama, ar objektų skaičiai sutampa
+# su anksčiau sudaryta klaidų matrica
+stopifnot(
+  nrow(dt_test_prognozes) == 800,
+  nrow(dt_klaidingi) == dt_FP + dt_FN,
+  nrow(dt_teisingi) == dt_TP + dt_TN
+)
+
+# Rezultatų išvedimas
+cat("\n--- KLAIDINGAI KLASIFIKUOTŲ OBJEKTŲ ANALIZĖ ---\n")
+
+cat("Visų testavimo objektų skaičius:",
+    nrow(dt_test_prognozes), "\n")
+
+cat("Teisingai klasifikuotų objektų skaičius:",
+    nrow(dt_teisingi), "\n")
+
+cat("Klaidingai klasifikuotų objektų skaičius:",
+    nrow(dt_klaidingi), "\n")
+
+cat("\nKlaidų tipų pasiskirstymas:\n")
+print(table(dt_klaidingi$klaidos_tipas))
+
+# Išvedami pirmieji 10 klaidingai klasifikuotų objektų
+cat("\n--- PIRMIEJI 10 KLAIDINGŲ OBJEKTŲ ---\n")
+
+print(
+  as.data.frame(
+    dt_klaidingi %>%
+      select(
+        id,
+        tikroji_klase,
+        prognozuota_klase,
+        table,
+        prob_Ideal,
+        prob_Premium,
+        atstumas_iki_ribos
+      ) %>%
+      head(10)
+  )
+)
+
+# Išsaugomos visų testavimo objektų prognozės
+write.csv(
+  dt_test_prognozes,
+  "rezultatai/decision_tree/testavimo_prognozes.csv",
+  row.names = FALSE
+)
+
+# Išsaugomi visi klaidingai klasifikuoti objektai
+# kartu su jų požymių reikšmėmis
+write.csv(
+  dt_klaidingi,
+  "rezultatai/decision_tree/klaidingi_objektai.csv",
+  row.names = FALSE
+)
+# 19.2. TEISINGŲ IR KLAIDINGŲ OBJEKTŲ PALYGINIMAS ----------
+
+# Sukuriama rezultatų grupė pagal klasifikavimo teisingumą
+dt_test_prognozes$rezultatas <- ifelse(
+  dt_test_prognozes$teisinga,
+  "Teisingai",
+  "Klaidingai"
+)
+
+# Apskaičiuojama visų 19 požymių aprašomoji statistika
+# Atskirai kiekvienai tikrajai klasei ir prognozės rezultatui
+dt_pozymiu_palyginimas <- bind_rows(
+  lapply(pozymiai, function(p) {
+    
+    dt_test_prognozes %>%
+      group_by(tikroji_klase, rezultatas) %>%
+      summarise(
+        
+        # Objektų skaičius grupėje
+        n = n(),
+        
+        # Tipinė požymio reikšmė
+        mediana = median(.data[[p]]),
+        
+        # Požymio reikšmių sklaida
+        IQR = IQR(.data[[p]]),
+        
+        # Mažiausia ir didžiausia požymio reikšmė
+        minimumas = min(.data[[p]]),
+        maksimumas = max(.data[[p]]),
+        
+        .groups = "drop"
+      ) %>%
+      mutate(pozymis = p, .before = 1)
+  })
+)
+
+# Išvedama pagrindinio dalijimo požymio statistika
+cat("\n--- TABLE POŽYMIO PALYGINIMAS ---\n")
+
+print(
+  as.data.frame(
+    dt_pozymiu_palyginimas %>%
+      filter(pozymis == "table")
+  ),
+  row.names = FALSE
+)
+
+# Išvedama šešių požymių, kuriems modelis
+# priskyrė teigiamą svarbą, statistika
+cat("\n--- SVARBIAUSIŲ POŽYMIŲ PALYGINIMAS ---\n")
+
+print(
+  as.data.frame(
+    dt_pozymiu_palyginimas %>%
+      filter(
+        pozymis %in%
+          dt_pozymiu_svarba$pozymis[
+            dt_pozymiu_svarba$svarba > 0
+          ]
+      )
+  ),
+  row.names = FALSE
+)
+
+# Visų 19 požymių statistikos išsaugojimas
+write.csv(
+  dt_pozymiu_palyginimas,
+  "rezultatai/decision_tree/klaidu_pozymiu_palyginimas.csv",
+  row.names = FALSE
+)
+# 19.3. TABLE POŽYMIO PASISKIRSTYMO VIZUALIZACIJA ----------
+
+# 19.3.1. Klasių persidengimo histograma
+
+# Sudaroma table požymio pasiskirstymo histograma
+# pagal tikrąsias testavimo objektų klases
+g_table_pasiskirstymas <- ggplot(
+  dt_test_prognozes,
+  aes(x = table, fill = tikroji_klase)
+) +
+  
+  # Histogramų stulpeliai persidengia,
+  # kad būtų matomas klasių reikšmių persidengimas
+  geom_histogram(
+    binwidth = 0.5,
+    boundary = 0.25,
+    position = "identity",
+    alpha = 0.55,
+    color = "white"
+  ) +
+  
+  # Pažymima sprendimų medžio klasifikavimo riba
+  geom_vline(
+    xintercept = dt_split_originalus,
+    color = "#D64545",
+    linetype = "dashed",
+    linewidth = 1.2
+  ) +
+  
+  # Viršuje pateikiama dalijimo ribos reikšmė
+  annotate(
+    "text",
+    x = dt_split_originalus + 0.15,
+    y = Inf,
+    label = sprintf(
+      "Riba = %.2f %%",
+      dt_split_originalus
+    ),
+    color = "#D64545",
+    hjust = 0,
+    vjust = 1.5,
+    size = 4
+  ) +
+  
+  # Kiekvienai klasei priskiriama atskira spalva
+  # Legenda išjungiama dėl ankstesnės grafikos klaidos
+  scale_fill_manual(
+    values = c(
+      "Ideal" = "#2878B5",
+      "Premium" = "#E69F00"
+    ),
+    guide = "none"
+  ) +
+  
+  scale_x_continuous(
+    breaks = seq(52, 62, 1)
+  ) +
+  
+  labs(
+    title = "Ideal ir Premium klasių persidengimas",
+    subtitle = "Testavimo imtis: 800 objektų",
+    x = "Table (%)",
+    y = "Objektų skaičius",
+    caption = paste(
+      "Mėlyna – Ideal | Oranžinė – Premium",
+      "Raudona linija – dalijimo riba",
+      sep = "\n"
+    )
+  ) +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_table_pasiskirstymas)
+
+# Grafiko išsaugojimas
+ggsave(
+  filename = "grafikai/decision_tree/table_pasiskirstymas.png",
+  plot = g_table_pasiskirstymas,
+  width = 10,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+# 19.3.2. TEISINGŲ IR KLAIDINGŲ OBJEKTŲ BOXPLOTAI ---------
+
+# Paruošiami duomenys grafikui
+dt_klaidu_boxplot <- dt_test_prognozes %>%
+  mutate(
+    
+    # Sudaromos keturios objektų grupės
+    grupe = paste(tikroji_klase, rezultatas, sep = "\n"),
+    
+    # Nustatoma grupių atvaizdavimo tvarka
+    grupe = factor(
+      grupe,
+      levels = c(
+        "Ideal\nTeisingai",
+        "Ideal\nKlaidingai",
+        "Premium\nTeisingai",
+        "Premium\nKlaidingai"
+      )
+    )
+  )
+
+# Sudaromas table požymio boxplotų grafikas
+g_klaidu_boxplot <- ggplot(
+  dt_klaidu_boxplot,
+  aes(
+    x = grupe,
+    y = table,
+    fill = tikroji_klase
+  )
+) +
+  
+  # Nubraižomos kiekvienos grupės dėžutės
+  geom_boxplot(
+    width = 0.5,
+    alpha = 0.65,
+    outlier.shape = NA,
+    show.legend = FALSE
+  ) +
+  
+  # Pažymimi atskiri testavimo objektai
+  # Fiksuota sėkla užtikrina taškų išdėstymo atkuriamumą
+  geom_point(
+    position = position_jitter(
+      width = 0.12,
+      height = 0,
+      seed = SEED
+    ),
+    size = 1.5,
+    alpha = 0.3,
+    color = "gray30"
+  ) +
+  
+  # Pažymimi kiekvienos grupės vidurkiai
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    shape = 23,
+    size = 4,
+    fill = "white"
+  ) +
+  
+  # Pažymima sprendimų medžio dalijimo riba
+  geom_hline(
+    yintercept = dt_split_originalus,
+    color = "#D64545",
+    linetype = "dashed",
+    linewidth = 1
+  ) +
+  
+  # Pateikiama dalijimo ribos reikšmė
+  annotate(
+    "text",
+    x = 4.45,
+    y = dt_split_originalus + 0.15,
+    label = sprintf(
+      "Riba = %.2f %%",
+      dt_split_originalus
+    ),
+    hjust = 1,
+    color = "#D64545",
+    size = 3.8
+  ) +
+  
+  # Klasėms priskiriamos skirtingos spalvos
+  scale_fill_manual(
+    values = c(
+      "Ideal" = "#2878B5",
+      "Premium" = "#E69F00"
+    ),
+    guide = "none"
+  ) +
+  
+  scale_y_continuous(
+    breaks = seq(52, 62, 1)
+  ) +
+  
+  labs(
+    title = "Teisingai ir klaidingai klasifikuotų objektų palyginimas",
+    subtitle = "Table požymio reikšmių pasiskirstymas",
+    x = "Objektų grupė",
+    y = "Table (%)",
+    caption = paste(
+      "Raudona linija – dalijimo riba",
+      "Baltas rombas – vidurkis",
+      sep = " | "
+    )
+  ) +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_klaidu_boxplot)
+
+# Grafiko išsaugojimas PNG formatu
+ggsave(
+  filename = "grafikai/decision_tree/klaidu_boxplot.png",
+  plot = g_klaidu_boxplot,
+  width = 11,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+# 19.4. ATSTUMO IKI DALIJIMO RIBOS ANALIZĖ -----------------
+
+# 19.4.1. Atstumų statistikos skaičiavimas
+
+# Palyginami teisingai ir klaidingai klasifikuotų
+# objektų atstumai iki dalijimo ribos
+dt_atstumu_statistika <- dt_test_prognozes %>%
+  group_by(tikroji_klase, rezultatas) %>%
+  summarise(
+    
+    # Objektų skaičius grupėje
+    n = n(),
+    
+    # Vidutinis atstumas iki ribos
+    vidurkis = mean(atstumas_iki_ribos),
+    
+    # Tipinis atstumas iki ribos
+    mediana = median(atstumas_iki_ribos),
+    
+    # Atstumų sklaida
+    SD = sd(atstumas_iki_ribos),
+    IQR = IQR(atstumas_iki_ribos),
+    
+    # Mažiausias ir didžiausias atstumas
+    minimumas = min(atstumas_iki_ribos),
+    maksimumas = max(atstumas_iki_ribos),
+    
+    .groups = "drop"
+  )
+
+# Atstumų statistikos išvedimas
+cat("\n--- ATSTUMŲ IKI DALIJIMO RIBOS STATISTIKA ---\n")
+
+print(
+  as.data.frame(dt_atstumu_statistika),
+  row.names = FALSE
+)
+
+# Klaidingi objektai suskirstomi pagal atstumą
+# iki klasifikavimo ribos
+dt_klaidu_atstumai <- dt_klaidingi %>%
+  mutate(
+    atstumo_grupe = cut(
+      atstumas_iki_ribos,
+      breaks = c(0, 0.5, 1, 2, 3, Inf),
+      labels = c(
+        "Iki 0.5",
+        "0.5–1",
+        "1–2",
+        "2–3",
+        "Daugiau nei 3"
+      ),
+      include.lowest = TRUE
+    )
+  )
+
+# Suskaičiuojamos klaidos kiekviename atstumo intervale
+dt_atstumu_grupes <- dt_klaidu_atstumai %>%
+  group_by(atstumo_grupe, .drop = FALSE) %>%
+  summarise(
+    klaidu_n = n(),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    klaidu_proc = klaidu_n / nrow(dt_klaidingi) * 100
+  )
+
+cat("\n--- KLAIDŲ PASISKIRSTYMAS PAGAL ATSTUMĄ ---\n")
+
+print(dt_atstumu_grupes)
+
+# Apskaičiuojama klaidų dalis iki 1 procentinio
+# punkto atstumu nuo klasifikavimo ribos
+dt_klaidos_arti_ribos <- sum(
+  dt_klaidingi$atstumas_iki_ribos <= 1
+)
+
+cat("\nKlaidų skaičius iki 1 proc. punkto nuo ribos:",
+    dt_klaidos_arti_ribos, "\n")
+
+cat("Šių klaidų dalis:",
+    round(
+      dt_klaidos_arti_ribos / nrow(dt_klaidingi) * 100,
+      2
+    ), "%\n")
+
+# Rezultatų išsaugojimas CSV failuose
+write.csv(
+  dt_atstumu_statistika,
+  "rezultatai/decision_tree/atstumu_statistika.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  dt_atstumu_grupes,
+  "rezultatai/decision_tree/klaidu_atstumai.csv",
+  row.names = FALSE
+)
+# 19.4.2. KLAIDŲ ATSTUMŲ VIZUALIZACIJA --------------------
+
+# Sudaromas klaidų pasiskirstymo pagal atstumą grafikas
+g_klaidu_atstumai <- ggplot(
+  dt_atstumu_grupes,
+  aes(x = atstumo_grupe, y = klaidu_n)
+) +
+  
+  # Nubraižomi klaidų skaičiaus stulpeliai
+  geom_col(
+    fill = "#2878B5",
+    width = 0.65
+  ) +
+  
+  # Virš stulpelių pateikiamas klaidų skaičius
+  # ir procentinė dalis nuo visų 64 klaidų
+  geom_text(
+    aes(
+      label = sprintf(
+        "%d\n(%.2f %%)",
+        klaidu_n,
+        klaidu_proc
+      )
+    ),
+    vjust = -0.3,
+    size = 4,
+    fontface = "bold"
+  ) +
+  
+  # Paliekama papildomos vietos etiketėms
+  scale_y_continuous(
+    breaks = seq(0, 25, 5),
+    expand = expansion(mult = c(0, 0.2))
+  ) +
+  
+  labs(
+    title = "Klaidų pasiskirstymas pagal atstumą iki ribos",
+    subtitle = sprintf(
+      "%d klaidingi objektai | Dalijimo riba: %.2f %%",
+      nrow(dt_klaidingi),
+      dt_split_originalus
+    ),
+    x = "Atstumas iki ribos (procentiniais punktais)",
+    y = "Klaidingų objektų skaičius",
+    caption = "Atstumai apskaičiuoti pagal table požymį"
+  ) +
+  
+  theme_minimal(base_size = 12) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    legend.position = "none"
+  )
+
+# Grafiko atvaizdavimas
+print(g_klaidu_atstumai)
+
+# Grafiko išsaugojimas PNG formatu
+ggsave(
+  filename = "grafikai/decision_tree/klaidu_atstumai.png",
+  plot = g_klaidu_atstumai,
+  width = 10,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+# 19.5. PENKIŲ KLAIDINGAI KLASIFIKUOTŲ OBJEKTŲ ANALIZĖ ----
+
+# 19.5.1. Penkių reprezentatyvių klaidų pavyzdžių atrinkimas
+
+# Klaidingai klasifikuoti Ideal objektai
+dt_klaidos_ideal <- dt_klaidingi %>%
+  filter(tikroji_klase == "Ideal") %>%
+  arrange(atstumas_iki_ribos, id)
+
+# Klaidingai klasifikuoti Premium objektai
+dt_klaidos_premium <- dt_klaidingi %>%
+  filter(tikroji_klase == "Premium") %>%
+  arrange(atstumas_iki_ribos, id)
+
+# 1 pavyzdys – Ideal objektas arčiausiai dalijimo ribos
+dt_pvz1 <- dt_klaidos_ideal %>%
+  slice_head(n = 1)
+
+# 2 pavyzdys – Ideal objektas toliausiai nuo ribos
+dt_pvz2 <- dt_klaidos_ideal %>%
+  slice_tail(n = 1)
+
+# 3 pavyzdys – Premium objektas arčiausiai ribos
+dt_pvz3 <- dt_klaidos_premium %>%
+  slice_head(n = 1)
+
+# 4 pavyzdys – Premium objektas toliausiai nuo ribos
+dt_pvz4 <- dt_klaidos_premium %>%
+  slice_tail(n = 1)
+
+# Apskaičiuojama Premium klasės klaidingų objektų
+# atstumo iki dalijimo ribos mediana
+dt_premium_atstumo_mediana <- median(
+  dt_klaidos_premium$atstumas_iki_ribos
+)
+
+# 5 pavyzdys – Premium objektas, kurio atstumas
+# artimiausias klaidingų Premium objektų medianai
+# Anksčiau atrinkti objektai neįtraukiami
+dt_pvz5 <- dt_klaidos_premium %>%
+  filter(!id %in% c(dt_pvz3$id, dt_pvz4$id)) %>%
+  arrange(
+    abs(atstumas_iki_ribos - dt_premium_atstumo_mediana),
+    id
+  ) %>%
+  slice_head(n = 1)
+
+# Sujungiami visi penki atrinkti objektai
+dt_penki_pavyzdziai <- bind_rows(
+  dt_pvz1,
+  dt_pvz2,
+  dt_pvz3,
+  dt_pvz4,
+  dt_pvz5
+)
+
+# Pridedami pavyzdžių numeriai
+dt_penki_pavyzdziai$pavyzdys <- 1:5
+
+# Patikrinama, ar atrinkti penki skirtingi objektai
+stopifnot(
+  nrow(dt_penki_pavyzdziai) == 5,
+  length(unique(dt_penki_pavyzdziai$id)) == 5
+)
+
+# Išvedama pagrindinė informacija apie klaidas
+cat("\n--- PENKI KLAIDŲ PAVYZDŽIAI ---\n")
+
+print(
+  as.data.frame(
+    dt_penki_pavyzdziai %>%
+      select(
+        pavyzdys,
+        id,
+        tikroji_klase,
+        prognozuota_klase,
+        prob_Ideal,
+        prob_Premium,
+        table,
+        atstumas_iki_ribos
+      )
+  ),
+  row.names = FALSE
+)
+
+# Išvedamos bazinių požymių reikšmės
+cat("\n--- PENKIŲ OBJEKTŲ BAZINIAI POŽYMIAI ---\n")
+
+print(
+  as.data.frame(
+    dt_penki_pavyzdziai %>%
+      select(
+        pavyzdys,
+        id,
+        carat,
+        depth,
+        table,
+        price,
+        x,
+        y,
+        z
+      )
+  ),
+  row.names = FALSE
+)
+
+# Išvedami svarbiausi išvestiniai požymiai
+cat("\n--- SVARBIAUSI IŠVESTINIAI POŽYMIAI ---\n")
+
+print(
+  as.data.frame(
+    dt_penki_pavyzdziai %>%
+      select(
+        pavyzdys,
+        id,
+        table_depth_ratio,
+        carat_per_volume,
+        length_width_ratio,
+        depth_ratio,
+        dimension_cv
+      )
+  ),
+  row.names = FALSE
+)
+
+# Išsaugomi penki klaidų pavyzdžiai
+# kartu su visais 19 požymių
+write.csv(
+  dt_penki_pavyzdziai,
+  "rezultatai/decision_tree/penki_klaidu_pavyzdziai.csv",
+  row.names = FALSE
+)
