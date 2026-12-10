@@ -1727,6 +1727,139 @@ objektas priskiriamas Ideal klasei.
 | `klaidu_boxplot.png` | Teisingai ir klaidingai klasifikuotų objektų boxplotai |
 | `klaidu_atstumai.png` | Klaidų pasiskirstymas pagal atstumą iki ribos |
 
+#### 21.7.1. Išsamus ID 3576 objekto tyrimas
+
+Papildomai išanalizuotas klaidingai klasifikuotas
+Premium klasės objektas ID 3576, kuris nuo
+sprendimų medžio dalijimo ribos nutolęs
+3.55 procentinio punkto.
+
+Siekiant nustatyti klaidos priežastį, patikrinta
+objekto duomenų kokybė, klasės žymė, ekstremalios
+išskirtys ir panašių objektų buvimas mokymo imtyje.
+
+##### Duomenų kokybės patikrinimas
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Trūkstamų reikšmių skaičius | 0 |
+| Galutinio apdorojimo metu pasikeitę požymiai | 0 iš 19 |
+| Sutampantys objektai originalioje diamonds aibėje | 1 |
+| Originali klasė | Premium |
+| Tiriamos duomenų aibės klasė | Premium |
+| Ekstremalių požymių skaičius | 0 iš 19 |
+
+Originalioje ggplot2::diamonds duomenų aibėje
+pagal visus septynis bazinius požymius rastas
+vienintelis sutampantis objektas.
+
+Paieškai klasės žymė nebuvo naudojama.
+
+Originalaus objekto klasė yra Premium,
+todėl klasės žymės neatitikimo nenustatyta.
+
+##### Ekstremalių išskirčių patikrinimas
+
+Ekstremalioms išskirtims nustatyti naudojamos
+mokymo imtyje apskaičiuotos ribos:
+
+$$
+L = Q_1 - 3 \cdot IQR
+$$
+
+$$
+U = Q_3 + 3 \cdot IQR
+$$
+
+Pagrindinio dalijimo požymio table rezultatai:
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Objekto table reikšmė | 54 |
+| Q1 | 56 |
+| Q3 | 59 |
+| IQR | 3 |
+| Apatinė riba | 47 |
+| Viršutinė riba | 68 |
+
+Objekto table reikšmė patenka į nustatytas
+ekstremalių išskirčių ribas.
+
+Patikrinus visus 19 požymių nustatyta,
+kad nė vienas požymis nėra ekstremali
+išskirtis pagal taikomą vienmatį 3 × IQR kriterijų.
+
+##### Mokymo objektų su tokia pačia table reikšme analizė
+
+Mokymo imtyje atrinkti visi objektai,
+kurių table reikšmė lygi 54 %.
+
+| Klasė | Objektų skaičius | Procentinė dalis |
+|---|---:|---:|
+| Ideal | 131 | 92.91 % |
+| Premium | 10 | 7.09 % |
+| Iš viso | 141 | 100 % |
+
+Tarp mokymo objektų su table = 54 %
+dominuoja Ideal klasė.
+
+Ideal objektų yra 13.1 karto daugiau
+negu Premium objektų.
+
+Mokymo imtyje taip pat rastas panašiomis
+fizinėmis charakteristikomis pasižymintis
+Premium klasės objektas ID 2543.
+
+| Požymis | ID 3576 (testavimo) | ID 2543 (mokymo) |
+|---|---:|---:|
+| carat | 0.32 | 0.32 |
+| depth | 62.7 | 62.3 |
+| table | 54 | 54 |
+| price | 648 | 936 |
+| x | 4.41 | 4.45 |
+| y | 4.39 | 4.38 |
+| z | 2.76 | 2.75 |
+
+Tai rodo, kad panašių Premium objektų
+mokymo imtyje buvo, tačiau galutinis
+sprendimų medis nesuformavo papildomų
+dalijimo taisyklių jiems atskirti.
+
+##### Galutinė objekto klasifikavimo klaidos interpretacija
+
+Atlikus papildomą tyrimą nenustatyta
+trūkstamų reikšmių, galutinio apdorojimo
+metu pakeistų požymių, klasės žymės
+neatitikimo ar ekstremalių išskirčių.
+
+Pagrindinė klasifikavimo klaidos priežastis
+yra klasių persidengimas pagal table požymį
+ir ribotas galutinio sprendimų medžio
+sudėtingumas.
+
+Nors ID 3576 objektas priklauso Premium
+klasei, jo table reikšmė yra būdinga
+didelei daliai Ideal klasės objektų.
+
+Kadangi galutinis medis klasifikavimui
+naudoja tik vieną dalijimo taisyklę,
+objektas priskiriamas Ideal klasei.
+
+Šis pavyzdys parodo, kad statistiškai
+neekstremalus ir teisingai pažymėtas
+objektas gali būti klasifikuojamas
+klaidingai dėl modelio ribotumo.
+
+Objektas iš testavimo imties nešalinamas,
+modelio parametrai ir dalijimo riba nekeičiami.
+
+##### Papildomo tyrimo failai
+
+| Failas | Turinys |
+|---|---|
+| `ID3576_isskirtys.csv` | Visų 19 požymių ekstremalių išskirčių patikrinimas |
+| `ID3576_panasus_objektai.csv` | 141 mokymo objektas, kurio table = 54 % |
+
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika

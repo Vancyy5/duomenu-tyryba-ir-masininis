@@ -2828,3 +2828,214 @@ write.csv(
   "rezultatai/decision_tree/penki_klaidu_pavyzdziai.csv",
   row.names = FALSE
 )
+# 19.5.3. PAPILDOMAS ID 3576 OBJEKTO TYRIMAS ----------------
+
+# Atrenkamas objektas prieš galutinį imties apdorojimą
+dt_3576_pries <- dt_test_duom %>%
+  filter(id == 3576)
+
+# Atrenkamas objektas po duomenų apdorojimo
+dt_3576_po <- dt_test_prognozes %>%
+  filter(id == 3576)
+
+# Palyginamos visų 19 požymių reikšmės
+dt_3576_palyginimas <- data.frame(
+  pozymis = pozymiai,
+  pries = as.numeric(
+    unlist(dt_3576_pries[, pozymiai])
+  ),
+  po = as.numeric(
+    unlist(dt_3576_po[, pozymiai])
+  )
+)
+
+# Nustatoma, kurie požymiai pasikeitė
+# NA atvejai pažymimi atskirai
+dt_3576_palyginimas$pasikeite <- ifelse(
+  is.na(dt_3576_palyginimas$pries),
+  TRUE,
+  abs(
+    dt_3576_palyginimas$pries -
+      dt_3576_palyginimas$po
+  ) > 1e-8
+)
+
+cat("\n--- ID 3576 POŽYMIŲ PATIKRINIMAS ---\n")
+
+print(dt_3576_palyginimas, row.names = FALSE)
+
+cat("\nTrūkstamų reikšmių prieš apdorojimą:",
+    sum(is.na(dt_3576_palyginimas$pries)), "\n")
+
+cat("Pasikeitusių požymių skaičius:",
+    sum(dt_3576_palyginimas$pasikeite), "\n")
+# 19.5.4. ID 3576 PATIKRINIMAS ORIGINALIOJE DUOMENŲ AIBĖJE
+
+# Įkeliama originali diamonds duomenų aibė
+dt_originalus <- as.data.frame(ggplot2::diamonds)
+
+# Ieškoma objekto pagal visus septynis bazinius požymius
+# Klasės žymė paieškai sąmoningai nenaudojama
+dt_3576_originalus <- dt_originalus %>%
+  filter(
+    near(carat, dt_3576_pries$carat),
+    near(depth, dt_3576_pries$depth),
+    near(table, dt_3576_pries$table),
+    near(price, dt_3576_pries$price),
+    near(x, dt_3576_pries$x),
+    near(y, dt_3576_pries$y),
+    near(z, dt_3576_pries$z)
+  )
+
+# Išvedami originalioje duomenų aibėje rasti objektai
+cat("\n--- ID 3576 ORIGINALIOJE DUOMENŲ AIBĖJE ---\n")
+
+print(dt_3576_originalus)
+
+cat("\nSutampančių objektų skaičius:",
+    nrow(dt_3576_originalus), "\n")
+
+# Patikrinamos rastų objektų tikrosios klasės
+cat("\nOriginalios klasių žymės:\n")
+print(table(dt_3576_originalus$cut))
+
+# Išvedama mūsų duomenų aibėje nurodyta klasė
+cat("\nMūsų duomenų aibės klasė:",
+    as.character(dt_3576_pries$class), "\n")
+# 19.5.5. ID 3576 EKSTREMALIŲ IŠSKIRČIŲ PATIKRINIMAS -----
+
+# Paimami mokymo imties požymiai prieš trūkstamų
+# reikšmių užpildymą ir normavimą
+dt_3576_train_raw <- as.matrix(
+  isvestiniai(mokymas)[, pozymiai]
+)
+
+# Apskaičiuojamas pirmasis kvartilis
+dt_3576_Q1 <- apply(
+  dt_3576_train_raw,
+  2,
+  quantile,
+  probs = 0.25,
+  na.rm = TRUE
+)
+
+# Apskaičiuojamas trečiasis kvartilis
+dt_3576_Q3 <- apply(
+  dt_3576_train_raw,
+  2,
+  quantile,
+  probs = 0.75,
+  na.rm = TRUE
+)
+
+# Apskaičiuojamas tarpkvartilinis plotis
+dt_3576_IQR <- dt_3576_Q3 - dt_3576_Q1
+
+# Nustatomos ekstremalių išskirčių ribos
+dt_3576_apatine <- dt_3576_Q1 - 3 * dt_3576_IQR
+dt_3576_virsutine <- dt_3576_Q3 + 3 * dt_3576_IQR
+
+# Sudaroma objekto požymių ir išskirčių ribų lentelė
+dt_3576_isskirtys <- data.frame(
+  pozymis = pozymiai,
+  reiksme = as.numeric(
+    unlist(dt_3576_pries[, pozymiai])
+  ),
+  Q1 = unname(dt_3576_Q1),
+  Q3 = unname(dt_3576_Q3),
+  IQR = unname(dt_3576_IQR),
+  apatine_riba = unname(dt_3576_apatine),
+  virsutine_riba = unname(dt_3576_virsutine)
+)
+
+# Patikrinama, ar požymio reikšmė nepatenka
+# už ekstremalių išskirčių ribų
+dt_3576_isskirtys$ekstremali_isskirtis <-
+  dt_3576_isskirtys$reiksme <
+  dt_3576_isskirtys$apatine_riba |
+  dt_3576_isskirtys$reiksme >
+  dt_3576_isskirtys$virsutine_riba
+
+# Rezultatų išvedimas
+cat("\n--- ID 3576 EKSTREMALIŲ IŠSKIRČIŲ ANALIZĖ ---\n")
+
+print(dt_3576_isskirtys, row.names = FALSE)
+
+cat("\nEkstremalių požymių skaičius:",
+    sum(dt_3576_isskirtys$ekstremali_isskirtis), "\n")
+
+# Atskirai išvedamas pagrindinis dalijimo požymis
+cat("\n--- TABLE POŽYMIO IŠSKIRTIES PATIKRINIMAS ---\n")
+
+print(
+  dt_3576_isskirtys %>%
+    filter(pozymis == "table"),
+  row.names = FALSE
+)
+
+# Rezultatų išsaugojimas
+write.csv(
+  dt_3576_isskirtys,
+  "rezultatai/decision_tree/ID3576_isskirtys.csv",
+  row.names = FALSE
+)
+# 19.5.6. PANAŠIŲ OBJEKTŲ PAIEŠKA MOKYMO IMTYJE -----------
+
+# Mokymo požymiai grąžinami į originalią skalę
+dt_train_originalus <- sweep(
+  sweep(
+    dt_X_train,
+    2,
+    dt_final_grandine$sc_iqr,
+    "*"
+  ),
+  2,
+  dt_final_grandine$sc_med,
+  "+"
+)
+
+# Sudaroma galutinės mokymo imties duomenų lentelė
+dt_train_analizei <- data.frame(
+  id = mokymas$id[dt_final_grandine$keep],
+  klase = dt_y_train,
+  as.data.frame(dt_train_originalus)
+)
+
+# Atrenkami objektai, kurių table reikšmė
+# sutampa su ID 3576 objekto reikšme
+dt_3576_panasiu_table <- dt_train_analizei %>%
+  filter(near(table, dt_3576_pries$table))
+
+# Išvedamas klasių pasiskirstymas
+cat("\n--- MOKYMO OBJEKTAI, KURIŲ TABLE = 54 ---\n")
+
+print(table(dt_3576_panasiu_table$klase))
+
+# Apskaičiuojamos klasių proporcijos procentais
+cat("\nKlasių proporcijos (%):\n")
+
+print(
+  round(
+    prop.table(table(dt_3576_panasiu_table$klase)) * 100,
+    2
+  )
+)
+
+# Atrenkami Premium objektai su tokia pačia table reikšme
+dt_3576_panasiu_premium <- dt_3576_panasiu_table %>%
+  filter(klase == "Premium")
+
+# Išvedami panašių Premium objektų baziniai požymiai
+cat("\n--- PREMIUM OBJEKTAI, KURIŲ TABLE = 54 ---\n")
+
+print(
+  dt_3576_panasiu_premium %>%
+    select(id, klase, carat, depth, table, price, x, y, z)
+)
+
+# Rezultatų išsaugojimas
+write.csv(
+  dt_3576_panasiu_table,
+  "rezultatai/decision_tree/ID3576_panasus_objektai.csv",
+  row.names = FALSE
+)
