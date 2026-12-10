@@ -808,3 +808,209 @@ write.csv(
   "rezultatai/decision_tree/vienodai_geros_kombinacijos.csv",
   row.names = FALSE
 )
+# 11. GALUTINIO MODELIO MOKYMAS -----------------------------
+
+# 11.1. Galutinės mokymo imties paruošimas
+
+# Patikrinama, ar mokymo ir testavimo imčių dydžiai teisingi
+# ir ar nė vienas objektas nepriklauso abiem imtims
+stopifnot(
+  length(train_idx) == 3200,
+  length(test_idx) == 800,
+  length(intersect(train_idx, test_idx)) == 0
+)
+
+# Iš naujo nustatomi duomenų apdorojimo parametrai,
+# naudojant visą mokymo imtį
+# Atliekamas trūkstamų reikšmių užpildymas,
+# ekstremalių išskirčių šalinimas ir normavimas
+dt_final_grandine <- mokyti_grandine(mokymas)
+
+# Išsaugomi apdoroti mokymo imties požymiai
+dt_X_train <- dt_final_grandine$Xtr
+
+# Atrenkamos likusių mokymo objektų klasių žymės
+# Pašalintų išskirčių klasės taip pat pašalinamos
+dt_y_train <- mokymas$class[dt_final_grandine$keep]
+
+# Patikrinama, ar požymių ir klasių žymių skaičiai sutampa,
+# išlaikyti visi požymiai ir neliko trūkstamų reikšmių
+stopifnot(
+  nrow(dt_X_train) == length(dt_y_train),
+  ncol(dt_X_train) == length(pozymiai),
+  sum(is.na(dt_X_train)) == 0
+)
+
+# Galutinės mokymo imties informacijos išvedimas
+cat("\n--- GALUTINĖ MOKYMO IMTIS ---\n")
+
+cat("Pradinis mokymo objektų skaičius:",
+    nrow(mokymas), "\n")
+
+cat("Pašalinta ekstremalių išskirčių:",
+    nrow(mokymas) - nrow(dt_X_train), "\n")
+
+cat("Galutinis mokymo objektų skaičius:",
+    nrow(dt_X_train), "\n")
+
+cat("Požymių skaičius:",
+    ncol(dt_X_train), "\n")
+
+cat("\nKlasių pasiskirstymas:\n")
+print(table(dt_y_train))
+
+cat("\nTrūkstamų reikšmių skaičius:",
+    sum(is.na(dt_X_train)), "\n")
+
+# 11.2. GALUTINIO SPRENDIMŲ MEDŽIO MOKYMAS ------------------
+
+# Nustatoma atsitiktinė sėkla rezultatų atkuriamumui
+set.seed(SEED)
+
+# Sukuriamas ir apmokomas naujas sprendimų medis
+# naudojant optimalią hiperparametrų kombinaciją
+# Kartu matuojamas modelio mokymo laikas sekundėmis
+dt_final_laikas <- system.time({
+  
+  dt_final_modelis <- mokyti_dt(
+    dt_X_train,
+    dt_y_train,
+    dt_geriausias
+  )
+  
+})[["elapsed"]]
+
+# Apskaičiuojamas galutinių mazgų (lapų) skaičius
+dt_final_lapai <- sum(
+  dt_final_modelis$frame$var == "<leaf>"
+)
+
+# Apskaičiuojamas bendras medžio mazgų skaičius
+dt_final_mazgai <- nrow(dt_final_modelis$frame)
+
+# Apskaičiuojamas faktinis suformuoto medžio gylis
+dt_final_gylis <- max(
+  floor(log2(
+    as.numeric(rownames(dt_final_modelis$frame))
+  ))
+)
+
+# Galutinio modelio informacijos išvedimas
+cat("\n--- GALUTINIS SPRENDIMŲ MEDIS ---\n")
+
+cat("Modelio mokymo laikas:",
+    dt_final_laikas, "s\n")
+
+cat("Galutinių mazgų skaičius:",
+    dt_final_lapai, "\n")
+
+cat("Bendras mazgų skaičius:",
+    dt_final_mazgai, "\n")
+
+cat("Faktinis medžio gylis:",
+    dt_final_gylis, "\n")
+
+# Išvedama išmokyto sprendimų medžio struktūra
+cat("\nMedžio struktūra:\n")
+print(dt_final_modelis)
+
+# 11.3. MOKYMO IMTIES KLASIFIKAVIMO KOKYBĖ -----------------
+
+# Apskaičiuojamos mokymo objektų priklausymo
+# Premium klasei tikimybės
+dt_prob_train <- prognozuoti_dt(
+  dt_final_modelis,
+  dt_X_train
+)
+
+# Apskaičiuojami klasifikavimo kokybės rodikliai,
+# lyginant tikrąsias klases su modelio prognozėmis
+dt_train_metrikos <- metrikos(
+  dt_y_train,
+  dt_prob_train
+)
+
+# Mokymo imties rezultatų išvedimas
+cat("\n--- GALUTINIO MODELIO MOKYMO REZULTATAI ---\n")
+
+print(round(dt_train_metrikos, 6))
+
+# Mokymo imties ir CV Macro-F1 rezultatų skirtumas
+dt_final_train_cv_skirtumas <-
+  dt_train_metrikos["macro_F1"] -
+  dt_geriausias$macro_F1_vid
+
+cat("\nMokymo ir CV Macro-F1 skirtumas:",
+    round(dt_final_train_cv_skirtumas, 6), "\n")
+
+# Mokymo imties kokybės rodiklių išsaugojimas CSV faile
+write.csv(
+  as.data.frame(t(dt_train_metrikos)),
+  "rezultatai/decision_tree/galutinio_mokymo_metrikos.csv",
+  row.names = FALSE
+)
+# 11.4. GALUTINIO MODELIO IŠSAUGOJIMAS ---------------------
+
+# Sudaroma galutinio modelio informacijos lentelė
+dt_final_info <- data.frame(
+  
+  # Optimalūs hiperparametrai
+  cp = dt_geriausias$cp,
+  maxdepth = dt_geriausias$maxdepth,
+  minsplit = dt_geriausias$minsplit,
+  minbucket = dt_geriausias$minbucket,
+  
+  # Mokymo imties informacija
+  mokymo_n_pries = nrow(mokymas),
+  mokymo_n_po = nrow(dt_X_train),
+  pasalinta_isskirciu = nrow(mokymas) - nrow(dt_X_train),
+  pozymiu_n = ncol(dt_X_train),
+  
+  # Klasių objektų skaičiai
+  Ideal_n = sum(dt_y_train == "Ideal"),
+  Premium_n = sum(dt_y_train == "Premium"),
+  
+  # Galutinio medžio struktūra
+  lapai = dt_final_lapai,
+  mazgai = dt_final_mazgai,
+  faktinis_gylis = dt_final_gylis,
+  
+  # Modelio mokymo laikas
+  mokymo_laikas_s = dt_final_laikas,
+  
+  # Klasifikavimo kokybės rodikliai
+  mokymo_macro_F1 = unname(dt_train_metrikos["macro_F1"]),
+  cv_macro_F1 = dt_geriausias$macro_F1_vid,
+  mokymo_cv_skirtumas = unname(dt_final_train_cv_skirtumas)
+)
+
+# Galutinio modelio informacijos išvedimas
+cat("\n--- GALUTINIO MODELIO INFORMACIJA ---\n")
+
+print(dt_final_info)
+
+# Modelio informacijos išsaugojimas CSV faile
+write.csv(
+  dt_final_info,
+  "rezultatai/decision_tree/galutinio_modelio_info.csv",
+  row.names = FALSE
+)
+
+# Išmokyto modelio ir apdorojimo grandinės išsaugojimas
+# RDS formatas leidžia vėliau naudoti modelį jo nemokant iš naujo
+saveRDS(
+  list(
+    modelis = dt_final_modelis,
+    grandine = dt_final_grandine,
+    parametrai = dt_geriausias,
+    pozymiai = pozymiai,
+    seed = SEED
+  ),
+  "rezultatai/decision_tree/galutinis_modelis.rds"
+)
+
+# Patikrinama, ar modelio failas sėkmingai sukurtas
+cat("\nModelio failas sukurtas:",
+    file.exists(
+      "rezultatai/decision_tree/galutinis_modelis.rds"
+    ), "\n")

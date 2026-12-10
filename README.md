@@ -577,6 +577,151 @@ Visos 70 kombinacijų išsaugotos faile
 `rezultatai/decision_tree/vienodai_geros_kombinacijos.csv`.
 
 
+### 13. Galutinio sprendimų medžio mokymas
+
+Atlikus hiperparametrų optimizavimą ir parinkus geriausią
+parametrų kombinaciją, galutinis sprendimų medis mokomas
+naudojant visą mokymo imtį.
+
+Duomenų apdorojimo parametrai iš naujo nustatomi
+naudojant visą mokymo imtį. Atliekamas trūkstamų
+reikšmių užpildymas, ekstremalių išskirčių šalinimas
+ir normavimas.
+
+#### 13.1. Galutinės mokymo imties paruošimas
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Pradinis mokymo objektų skaičius | 3200 |
+| Pašalinta ekstremalių išskirčių | 15 |
+| Pašalintų objektų dalis | 0.47 % |
+| Galutinis mokymo objektų skaičius | 3185 |
+| Požymių skaičius | 19 |
+| Ideal klasės objektų skaičius | 1592 |
+| Premium klasės objektų skaičius | 1593 |
+| Trūkstamų reikšmių skaičius | 0 |
+| Klasių disbalanso koeficientas | 1.0006 |
+
+Pašalintos 8 Ideal ir 7 Premium klasės ekstremalios
+išskirtys. Po išskirčių pašalinimo klasės išlieka
+praktiškai vienodai subalansuotos, todėl papildomas
+klasių balansavimas neatliekamas.
+
+#### 13.2. Galutinio modelio mokymas ir struktūra
+
+Galutinis sprendimų medis mokomas naudojant anksčiau
+kryžminės validacijos metu parinktus hiperparametrus.
+
+| Parametras | Reikšmė |
+|---|---:|
+| cp | 0.005 |
+| maxdepth | 5 |
+| minsplit | 10 |
+| minbucket | 3 |
+
+| Modelio charakteristika | Reikšmė |
+|---|---:|
+| Mokymo laikas | 0.065 s |
+| Galutinių mazgų skaičius | 2 |
+| Bendras mazgų skaičius | 3 |
+| Faktinis medžio gylis | 1 |
+| Dalijimui panaudotų požymių skaičius | 1 |
+
+Nors modelio mokymui pateikti visi 19 požymių,
+galutinis sprendimų medis dalijimui pasirinko
+tik vieną požymį – table.
+
+Suformuotos dvi klasifikavimo taisyklės:
+
+- Jeigu normuotas table < 0.1833333,
+  objektas priskiriamas Ideal klasei.
+- Jeigu normuotas table >= 0.1833333,
+  objektas priskiriamas Premium klasei.
+
+| Mazgas | Objektų skaičius | Ideal | Premium | Prognozuojama klasė |
+|---|---:|---:|---:|---|
+| Šakninis | 3185 | 1592 | 1593 | Premium |
+| Kairysis | 1714 | 1517 | 197 | Ideal |
+| Dešinysis | 1471 | 75 | 1396 | Premium |
+
+Galutinis modelis turi tik vieną dalijimą ir du
+galutinius mazgus. Toks sprendimų medis vadinamas
+Decision Stump.
+
+Rezultatas atitinka ankstesnę požymių informatyvumo
+analizę, kurioje table pasižymėjo didžiausiu
+ROC-AUC rodikliu (0.9306).
+
+#### 13.3. Mokymo imties klasifikavimo kokybė
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Accuracy | 0.914600 |
+| Macro-F1 | 0.914476 |
+| Balanced Accuracy | 0.914612 |
+| ROC-AUC | 0.914612 |
+
+Atskirų klasių klasifikavimo kokybės rodikliai:
+
+| Klasė | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Ideal | 0.885064 | 0.952889 | 0.917725 | 1592 |
+| Premium | 0.949014 | 0.876334 | 0.911227 | 1593 |
+
+Iš 3185 mokymo objektų teisingai klasifikuoti
+2913 objektų, klaidingai – 272 objektai.
+
+Ideal klasė pasižymi didesniu jautrumu,
+o Premium klasė – didesniu preciziškumu.
+Abiejų klasių F1 rodikliai yra panašūs.
+
+#### 13.4. Mokymo ir kryžminės validacijos rezultatų palyginimas
+
+| Rodiklis | CV vidurkis | Galutinė mokymo imtis |
+|---|---:|---:|
+| Macro-F1 | 0.914234 | 0.914476 |
+| Accuracy | 0.914375 | 0.914600 |
+| Balanced Accuracy | 0.914375 | 0.914612 |
+| ROC-AUC | 0.921790 | 0.914612 |
+| Recall Ideal | 0.945000 | 0.952889 |
+| Recall Premium | 0.883750 | 0.876334 |
+
+Mokymo ir CV Macro-F1 skirtumas:
+
+0.914476 - 0.914234 = 0.000242.
+
+Skirtumas siekia tik 0.0242 procentinio punkto.
+
+Galutinio modelio mokymo kokybė yra labai panaši
+į kryžminės validacijos metu gautą validavimo kokybę.
+
+Galutinio modelio ROC-AUC yra mažesnis už CV
+vidurkį. Galutinis medis turi tik du lapus,
+todėl generuoja tik dvi skirtingas prognozuojamas
+priklausymo Premium klasei tikimybes.
+
+Modelio gebėjimas apibendrinti duomenis bus
+vertinamas nepriklausomoje testavimo imtyje.
+
+#### 13.5. Galutinio modelio išsaugojimas
+
+Išmokytas sprendimų medis išsaugotas RDS formatu
+kartu su duomenų apdorojimo grandine,
+hiperparametrais, požymių sąrašu ir atsitiktine sėkla.
+
+| Failas | Turinys |
+|---|---|
+| `galutinio_modelio_info.csv` | Modelio parametrai, struktūra ir mokymo informacija |
+| `galutinio_mokymo_metrikos.csv` | Mokymo imties klasifikavimo kokybės rodikliai |
+| `galutinis_modelis.rds` | Išmokytas modelis ir apdorojimo grandinė |
+
+Visi failai saugomi aplanke
+`rezultatai/decision_tree/`.
+
+Išlaikoma bendra grupės duomenų apdorojimo metodika.
+Anksčiau nustatytas galimo duomenų nutekėjimo
+šaltinis atkuriant klaidingas požymių reikšmes
+išlieka tyrimo ribotumu.
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika
