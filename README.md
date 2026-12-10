@@ -2054,6 +2054,445 @@ Visiško tyrimo atkuriamumo patvirtinimui
 reikėtų pakartotinai įvykdyti visą tyrimą
 naujoje R sesijoje ir palyginti rezultatus.
 
+### 23. Galutinės individualaus sprendimų medžio tyrimo išvados
+
+#### 23.1. Duomenų paruošimas
+
+1. Klasifikavimo tyrimui naudota A02.csv
+   duomenų aibė, kurią sudaro 4000 objektų,
+   19 klasifikavimui naudojamų požymių
+   ir dvi klasės – Ideal bei Premium.
+
+2. Pradinė duomenų aibė yra subalansuota:
+   kiekvienai klasei priklauso po 2000 objektų.
+   Todėl papildomi klasių balansavimo metodai
+   nebuvo taikomi.
+
+3. Duomenys stratifikaciniu būdu suskaidyti
+   į 80 % mokymo ir 20 % testavimo imtis,
+   išlaikant vienodas klasių proporcijas.
+
+4. Hiperparametrų optimizavimui naudotas
+   5 dalių stratifikacinis kryžminis
+   validavimas.
+
+5. Kiekvienoje CV iteracijoje trūkstamų
+   reikšmių pildymo, ekstremalių išskirčių
+   nustatymo ir normavimo parametrai
+   apskaičiuoti naudojant tos iteracijos
+   mokymo imtį.
+
+6. Prieš galutinio modelio mokymą pašalinta
+   15 ekstremalių mokymo objektų.
+   Galutiniam modeliui apmokyti panaudoti
+   3185 objektai.
+
+7. Testavimo imties objektai nebuvo šalinami.
+   Galutinis klasifikatorius įvertintas
+   naudojant visus 800 testavimo objektų.
+
+#### 23.2. Hiperparametrų optimizavimas
+
+1. Sudarytas pradinis 672 hiperparametrų
+   kombinacijų tinklelis.
+
+2. Pritaikius pasirinktą apribojimą
+   minsplit >= 2 × minbucket,
+   atmestos 84 kombinacijos.
+
+3. Ištirtos 588 hiperparametrų kombinacijos,
+   kiekvieną vertinant 5 dalių kryžminiu
+   validavimu. Iš viso atlikta 2940
+   modelių mokymų hiperparametrų paieškoje.
+
+4. Pagrindine modelio atrankos metrika
+   pasirinktas Macro-F1, nes svarbu
+   vienodai įvertinti abiejų klasių
+   klasifikavimo kokybę.
+
+5. Geriausią vidutinį validavimo Macro-F1
+   pasiekė modelis su šiais hiperparametrais:
+
+| Hiperparametras | Reikšmė |
+|---|---:|
+| cp | 0.005 |
+| maxdepth | 5 |
+| minsplit | 10 |
+| minbucket | 3 |
+
+6. Pradinio ir optimizuoto klasifikatorių
+   palyginimas:
+
+| Rodiklis | Pradinis | Optimizuotas |
+|---|---:|---:|
+| CV Macro-F1 | 0.914209 | 0.914234 |
+| CV Macro-F1 SD | 0.011393 | 0.011379 |
+| CV Accuracy | 0.914375 | 0.914375 |
+| CV Balanced Accuracy | 0.914375 | 0.914375 |
+| CV ROC-AUC | 0.914375 | 0.921790 |
+
+Hiperparametrų optimizavimas pagrindinę
+vertinimo metriką pagerino labai nežymiai.
+
+Tai rodo, kad pradinis sprendimų medis
+jau pasižymėjo aukšta klasifikavimo kokybe.
+
+Negalima teigti, kad nustatytas Macro-F1
+pagerėjimas yra statistiškai reikšmingas,
+nes statistinio reikšmingumo testas
+nebuvo atliktas.
+
+7. Nustatyta 70 hiperparametrų kombinacijų,
+   kurių pagrindiniai vertinimo rezultatai
+   sutapo su pasirinkto geriausio modelio
+   rezultatais.
+
+Tai rodo, kad nagrinėjamuose hiperparametrų
+intervaluose egzistuoja daug praktiškai
+lygiaverčių modelio konfigūracijų.
+
+#### 23.3. Hiperparametrų įtakos analizė
+
+1. Didžiausią įtaką modelio sudėtingumui
+   ir klasifikavimo kokybei iš nagrinėtų
+   hiperparametrų turėjo cp.
+
+2. Kai cp = 0, modelio vidutinis lapų
+   skaičius siekė 14.2, tačiau validavimo
+   Macro-F1 sumažėjo iki 0.9087.
+
+3. Kai cp = 0.005, vidutinis lapų
+   skaičius sumažėjo iki 2.6,
+   o validavimo Macro-F1 padidėjo
+   iki 0.9142.
+
+4. Didinant cp mažėjo mokymo ir
+   validavimo rezultatų skirtumas.
+
+| cp | Mokymo Macro-F1 | Validavimo Macro-F1 | Persimokymo tarpas | Vidutinis lapų skaičius |
+|---:|---:|---:|---:|---:|
+| 0.000 | 0.9260 | 0.9087 | 0.0173 | 14.2 |
+| 0.001 | 0.9239 | 0.9125 | 0.0114 | 8.0 |
+| 0.005 | 0.9162 | 0.9142 | 0.0019 | 2.6 |
+| 0.010 | 0.9145 | 0.9142 | 0.0003 | 2.0 |
+
+Sudėtingesni medžiai geriau klasifikavo
+mokymo objektus, tačiau jų rezultatai
+validavimo imtyse buvo prastesni.
+
+Tai rodo, kad per didelis modelio
+sudėtingumas gali lemti persimokymą.
+
+5. Didinant maxdepth nuo 5 iki 30,
+   kai kiti hiperparametrai fiksuoti,
+   validavimo rezultatai nebesikeitė.
+
+6. Nagrinėtuose minsplit ir minbucket
+   intervaluose, fiksavus kitus
+   hiperparametrus, reikšmingų praktinių
+   klasifikavimo kokybės skirtumų
+   nenustatyta.
+
+#### 23.4. Modelio stabilumas ir persimokymas
+
+Optimizuoto modelio kryžminio validavimo
+rezultatai:
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Vidutinis mokymo Macro-F1 | 0.916151 |
+| Vidutinis validavimo Macro-F1 | 0.914234 |
+| Validavimo Macro-F1 SD | 0.011379 |
+| Mokymo ir validavimo Macro-F1 skirtumas | 0.001917 |
+
+Nedidelis mokymo ir validavimo rezultatų
+skirtumas rodo, kad pasirinkto modelio
+persimokymas nėra ryškus.
+
+Validavimo Macro-F1 standartinis nuokrypis
+siekia apie 0.0114, todėl rezultatai
+skirtingose CV dalyse yra gana stabilūs.
+
+Stabilumas vertinamas pagal rezultatų
+svyravimus penkiose kryžminio validavimo
+dalyse, o ne pagal pakartotinius
+eksperimentus su skirtingomis sėklomis.
+
+#### 23.5. Galutinio modelio testavimo rezultatai
+
+Galutinis sprendimų medis apmokytas
+naudojant 3185 mokymo objektus ir
+įvertintas su 800 testavimo objektų.
+
+| Rodiklis | Reikšmė |
+|---|---:|
+| Accuracy | 0.920000 |
+| Macro-F1 | 0.919902 |
+| Balanced Accuracy | 0.920000 |
+| ROC-AUC | 0.920000 |
+| PR-AUC | 0.947056 |
+| Teisingai klasifikuoti objektai | 736 |
+| Klaidingai klasifikuoti objektai | 64 |
+
+Atskirų klasių klasifikavimo rezultatai:
+
+| Klasė | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Ideal | 0.892523 | 0.955000 | 0.922705 | 400 |
+| Premium | 0.951613 | 0.885000 | 0.917098 | 400 |
+
+Galutinio modelio mokymo Macro-F1
+siekia 0.914476, o testavimo Macro-F1
+siekia 0.919902.
+
+Testavimo rezultatai yra šiek tiek
+geresni už mokymo ir kryžminio
+validavimo rezultatus.
+
+Tai gali būti susiję su konkrečių
+imčių sudėtimi ir savaime neįrodo,
+kad modelis geriau klasifikuoja
+visus nematytus duomenis.
+
+#### 23.6. Klaidų matricos analizė
+
+| Tikroji klasė / Prognozuota klasė | Ideal | Premium |
+|---|---:|---:|
+| Ideal | 382 | 18 |
+| Premium | 46 | 354 |
+
+1. Teisingai klasifikuota 95.5 %
+   Ideal klasės objektų.
+
+2. Teisingai klasifikuota 88.5 %
+   Premium klasės objektų.
+
+3. Premium klasės objektai klaidingai
+   klasifikuojami dažniau negu Ideal.
+
+4. Iš 64 klasifikavimo klaidų net
+   46 sudaro Premium objektų
+   priskyrimas Ideal klasei.
+
+5. Premium objektų priskyrimas Ideal
+   klasei sudaro 71.875 % visų klaidų.
+
+Modelis pasižymi aukštu abiejų klasių
+klasifikavimo tikslumu, tačiau
+geriau atpažįsta Ideal klasės objektus.
+
+#### 23.7. ROC ir PR kreivių analizė
+
+1. ROC-AUC reikšmė siekia 0.9200,
+   todėl modelis pasižymi gera
+   klasių atskyrimo kokybe.
+
+2. PR-AUC reikšmė siekia 0.9471
+   ir viršija atsitiktinio klasifikatoriaus
+   bazinį lygį, kuris subalansuotoje
+   testavimo imtyje yra 0.5.
+
+3. Galutinis sprendimų medis turi
+   tik du galutinius mazgus, todėl
+   objektams priskiriamos tik dvi
+   skirtingos Premium klasės tikimybės.
+
+4. Dėl nedidelio skirtingų prognozės
+   tikimybių skaičiaus ROC ir PR
+   kreivės turi nedaug taškų.
+
+5. PR-AUC apskaičiuotas trapecijų metodu.
+   Interpoliuojama kreivė tarp nedaugelio
+   taškų, todėl šį rodiklį reikia
+   interpretuoti atsižvelgiant į
+   modelio struktūrą ir skaičiavimo metodą.
+
+#### 23.8. Galutinio sprendimų medžio interpretacija
+
+Nors optimizavimo metu pasirinktas
+maksimalus medžio gylis yra 5,
+galutinio medžio faktinis gylis yra 1.
+
+| Charakteristika | Reikšmė |
+|---|---|
+| Faktinis medžio gylis | 1 |
+| Lapų skaičius | 2 |
+| Mazgų skaičius | 3 |
+| Pagrindinis dalijimo požymis | table |
+| Dalijimo riba | 57.55 % |
+
+Galutinio modelio klasifikavimo taisyklės:
+
+- Jeigu table < 57.55 %, objektas
+  priskiriamas Ideal klasei.
+- Jeigu table >= 57.55 %, objektas
+  priskiriamas Premium klasei.
+
+Paprasta modelio struktūra leidžia
+lengvai interpretuoti ir paaiškinti
+kiekvieną klasifikavimo sprendimą.
+
+Nepaisant to, kad modelio mokymui
+pateikti 19 požymių, galutinis medis
+pagrindiniam dalijimui naudoja tik table.
+
+Modelio požymių svarbos analizėje
+didžiausia svarba priskirta:
+
+| Požymis | Santykinė svarba (%) |
+|---|---:|
+| table | 36.03 |
+| table_depth_ratio | 28.36 |
+| carat_per_volume | 9.45 |
+| length_width_ratio | 8.87 |
+| depth_ratio | 8.67 |
+| dimension_cv | 8.62 |
+
+Kitų požymių teigiama svarba
+susijusi su alternatyviais dalijimais.
+
+Teigiama požymio svarba nereiškia,
+kad jis naudojamas kaip atskira
+pagrindinė galutinio medžio
+klasifikavimo taisyklė.
+
+#### 23.9. Klaidingai klasifikuotų objektų analizė
+
+1. Pagrindinė nustatyta klasifikavimo
+   klaidų priežastis yra Ideal ir Premium
+   klasių table požymio reikšmių
+   persidengimas.
+
+2. Iki vieno procentinio punkto
+   atstumu nuo dalijimo ribos yra
+   45.31 % visų klaidingų objektų.
+
+3. Iki dviejų procentinių punktų
+   atstumu nuo dalijimo ribos yra
+   79.69 % visų klaidingų objektų.
+
+4. Septyni klaidingi objektai
+   nuo ribos nutolę daugiau negu
+   trimis procentiniais punktais.
+
+5. Išanalizuoti penki konkretūs
+   klaidingai klasifikuoti objektai:
+   ID 788, 1422, 1500, 3576 ir 221.
+
+6. Papildomai išsamiai ištirtas
+   Premium klasės objektas ID 3576.
+
+Atlikus ID 3576 patikrinimą nustatyta:
+
+- Trūkstamų reikšmių nėra.
+- Galutinio apdorojimo metu nepasikeitė
+  nė vienas iš 19 požymių.
+- Originalioje diamonds duomenų
+  aibėje patvirtinta Premium klasė.
+- Nė vienas požymis nėra ekstremali
+  išskirtis pagal taikytą vienmatį
+  3 × IQR kriterijų.
+- Mokymo imtyje yra 141 objektas,
+  kurio table reikšmė lygi 54 %.
+- Iš jų 131 priklauso Ideal klasei
+  ir tik 10 priklauso Premium klasei.
+
+Šis pavyzdys parodo, kad modelis
+gali klaidingai klasifikuoti net
+teisingai pažymėtus, tvarkingus
+ir statistiškai neekstremalius objektus.
+
+Pagrindinė šios klaidos priežastis
+yra modelio ribotumas ir klasių
+persidengimas pagal dalijimo požymį.
+
+#### 23.10. Tyrimo ribotumai
+
+1. Galutinis sprendimų medis naudoja
+   tik vieną pagrindinį dalijimą,
+   todėl neatsižvelgia į sudėtingesnes
+   požymių tarpusavio sąveikas.
+
+2. Modelis pateikia tik dvi skirtingas
+   klasių tikimybių reikšmes,
+   todėl ribotos objektų rangavimo
+   pagal tikimybes galimybės.
+
+3. Hiperparametrų optimizavimas
+   pagrindinę metriką pagerino
+   labai nežymiai.
+
+4. Modelio stabilumas vertintas
+   naudojant vieną 5 dalių
+   kryžminio validavimo skaidymą.
+
+5. Bendrame grupės duomenų atkūrimo
+   etape naudota klasės žymė,
+   ieškant atitikmenų originalioje
+   diamonds duomenų aibėje.
+
+Kadangi šis procesas atliktas prieš
+mokymo ir testavimo imčių atskyrimą,
+atsiranda informacijos nutekėjimo rizika.
+
+Siekiant išlaikyti vienodą grupės
+klasifikatorių palyginimo metodiką,
+šis duomenų atkūrimo procesas
+individualiame tyrime nebuvo keičiamas.
+
+Todėl galutiniai testavimo rezultatai
+turi būti interpretuojami atsižvelgiant
+į šį metodologinį ribotumą.
+
+6. Rezultatų statistinis reikšmingumas
+   nebuvo papildomai tikrinamas.
+
+7. Visiškas tyrimo atkuriamumas
+   atskiroje naujoje R sesijoje
+   dar nėra praktiškai patvirtintas.
+
+#### 23.11. Apibendrinamoji išvada
+
+Atliktas tyrimas parodė, kad sprendimų
+medžio algoritmas tinkamas nagrinėjamai
+Ideal ir Premium deimantų klasifikavimo
+užduočiai.
+
+Ištyrus 588 hiperparametrų kombinacijas
+nustatyta, kad sudėtingesni modeliai
+neužtikrina geresnės klasifikavimo
+kokybės validavimo imtyse.
+
+Galutinis sprendimų medis, turintis
+tik vieną dalijimą ir du lapus,
+testavimo imtyje pasiekė 92 % tikslumą,
+0.9199 Macro-F1, 0.9200 ROC-AUC
+ir 0.9471 PR-AUC.
+
+Nedidelis mokymo ir validavimo
+rezultatų skirtumas rodo, kad
+modelio persimokymas nėra ryškus.
+
+Pagrindiniai modelio privalumai
+yra paprasta struktūra, aukšta
+klasifikavimo kokybė, nedidelis
+sudėtingumas ir lengvas
+klasifikavimo sprendimų paaiškinimas.
+
+Pagrindinis modelio trūkumas
+yra ribota galimybė teisingai
+klasifikuoti objektus, kurių
+pagrindinio dalijimo požymio
+reikšmės būdingos abiem klasėms.
+
+Atsižvelgiant į modelio
+klasifikavimo kokybės ir
+sudėtingumo santykį, pasirinktas
+sprendimų medis laikomas tinkamu
+nagrinėjamai klasifikavimo užduočiai
+pagal taikytą tyrimo metodiką
+ir nustatytus jos ribotumus.
+
 ## Individualus tyrimas – atsitiktinis miškas (Neda)
 
 ### 1. Tyrimo metodika
