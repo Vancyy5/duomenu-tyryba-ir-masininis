@@ -83,6 +83,98 @@ Tolesnei analizei pagal macro-F1 atrinkti:
 Skirtumai tarp šių trijų algoritmų yra mažesni arba panašūs į jų standartinius
 nuokrypius, todėl aiškaus lyderio šiame etape nėra.
 
+---
+
+## Kaip paleisti kodą
+
+Kodas parašytas R kalba. Visi `.R` failai ir duomenų failas `A02.csv` turi būti viename darbo aplanke.
+
+### Failai
+
+| Failas | Paskirtis |
+|---|---|
+| `vykdymas.R` | Bendras grupės kodas: duomenų nuskaitymas ir klaidingų reikšmių taisymas, išvestiniai požymiai, 80/20 padalijimas, 5 CV dalys, apdorojimo grandinė, šešių klasifikatorių pradinis palyginimas |
+| `decision_tree.R` | Sprendimų medžio individualus tyrimas |
+| `random_forest.R` | Atsitiktinio miško individualus tyrimas |
+| `svm.R` | SVM RBF individualus tyrimas |
+
+### Vykdymo tvarka
+
+1. Įdiegti paketus:
+
+   ```r
+   install.packages(c("dplyr", "ggplot2", "class", "e1071", "rpart",
+                      "randomForest", "pROC", "tidyr", "patchwork"))
+   ```
+
+2. Nustatyti darbo aplanką į projekto aplanką, kad būtų pasiekiamas `A02.csv`:
+
+   ```r
+   setwd("kelias/iki/projekto")
+   ```
+
+3. Paleisti individualius tyrimus (tvarka nesvarbi). Kiekvienas jų pats paleidžia `vykdymas.R`, todėl jo atskirai leisti nereikia:
+
+   ```r
+   source("decision_tree.R")
+   source("random_forest.R")
+   source("svm.R")
+   ```
+
+Rezultatai išsaugomi aplanke `rezultatai/` (kiekvienam metodui atskirame poaplankyje), grafikai – aplanke `grafikai/`. Aplankai sukuriami automatiškai.
+
+### Vykdymo trukmė
+
+Apytiksliai (priklauso nuo kompiuterio):
+
+| Skriptas | Trukmė |
+|---|---|
+| `vykdymas.R` (šešių klasifikatorių pradinis CV) | kelios sekundės |
+| `decision_tree.R` (588 deriniai, 2940 modelių) | ~1,3 min. |
+| `random_forest.R` (36 deriniai, 180 modelių) | ~10 min. |
+| `svm.R` (56 deriniai, 280 modelių) | ~7 min. |
+
+### Atkuriamumas
+
+Visuose skriptuose naudojama atsitiktinė sėkla `SEED = 42`. Prieš kiekvieno modelio mokymą sėkla nustatoma iš naujo, todėl rezultatai atsikartoja paleidžiant kodą dar kartą.
+
+Indeksai sudaromi bendrame `vykdymas.R` faile:
+
+- testavimo imtis (20 %) atrenkama stratifikuotai: iš kiekvienos klasės po 400 objektų (iš viso 800), likę 3200 objektų sudaro mokymo imtį;
+- mokymo imtis kiekvienoje klasėje suskirstoma į 5 vienodo dydžio dalis (po 640 objektų, po 320 kiekvienos klasės).
+
+Visi grupės nariai naudoja tuos pačius indeksus, todėl rezultatai yra tiesiogiai palyginami. Testavimo imtis nenaudojama parametrams parinkti.
+
+### Indeksų ir prognozių failai
+
+| Failas | Turinys |
+|---|---|
+| `rezultatai/klasifikavimas_indeksai.csv` | Visų 4000 objektų `id`, aibė (`aibe`: `train` arba `test`) ir CV dalies numeris (`fold`; testavimo objektams 0) |
+| `rezultatai/decision_tree/imciu_indeksai.csv`, `imciu_indeksai.rds` | Mokymo ir testavimo imčių indeksai |
+| `rezultatai/decision_tree/cv_indeksai.csv`, `cv_indeksai.rds` | Mokymo ir validavimo objektai kiekvienoje iš 5 CV dalių |
+| `rezultatai/*/testavimo_prognozes.csv` | Kiekvieno klasifikatoriaus 800 testavimo objektų prognozės |
+
+Prognozių failų stulpelių pavadinimai skiriasi: SVM faile `id`, `class`, `P_Premium`, o medžio ir miško failuose `id`, `tikroji_klase`, `prob_Premium`. Bendras palyginimo kodas tai atsižvelgia.
+
+### Aplinka ir paketų versijos
+
+Darbui naudota 4.5.3 R versija.
+Kiekvienas individualus skriptas išsaugo savo R aplinkos ir paketų versijų informaciją:
+
+| Skriptas | Pilna sesijos informacija | Paketų versijos |
+|---|---|---|
+| `decision_tree.R` | `rezultatai/decision_tree/sessionInfo.txt` | `rezultatai/decision_tree/biblioteku_versijos.csv` |
+| `random_forest.R` | `rezultatai/random_forest/sessionInfo.txt` | `rezultatai/random_forest/paketu_versijos.csv` |
+| `svm.R` | `rezultatai/svm/sessionInfo.txt` | `rezultatai/svm/biblioteku_versijos.csv` |
+
+Šie failai sukuriami paleidus atitinkamą skriptą. Visų reikalingų paketų versijas galima pasitikrinti ir rankiniu būdu:
+
+```r
+paketai <- c("dplyr", "ggplot2", "class", "e1071", "rpart",
+             "randomForest", "pROC", "tidyr", "patchwork")
+data.frame(paketas = paketai,
+           versija = sapply(paketai, function(p) as.character(packageVersion(p))))
+```
 
 ---
 

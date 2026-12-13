@@ -493,7 +493,10 @@ prob_te <- prognozuoti_svm(svm_galutinis, Xte)
 # Klasės prognozė (slenkstis 0,5)
 pred_te <- factor(ifelse(prob_te >= 0.5, "Premium", "Ideal"),
                   levels = KLASES)
-
+write.csv(
+  data.frame(id = test_duom$id, class = yte, P_Premium = prob_te),
+  "rezultatai/svm/testavimo_prognozes.csv", row.names = FALSE
+)
 
 # 10. TESTAVIMO KOKYBĖS MATAI ----------------------------------
 
@@ -645,3 +648,192 @@ print(head(svm_klaidos, 10), digits = 4)
 
 write.csv(svm_klaidos, "rezultatai/svm/klaidingi_objektai.csv",
           row.names = FALSE)
+
+# 14. TYRIMO ATKURIAMUMAS ---------------------------------
+
+# 14.1. R aplinkos ir paketų versijos ----------------------
+
+capture.output(
+  sessionInfo(),
+  file = "rezultatai/svm/sessionInfo.txt"
+)
+
+svm_bibliotekos <- c(
+  "dplyr", "ggplot2", "e1071", "pROC"
+)
+
+svm_biblioteku_versijos <- data.frame(
+  biblioteka = svm_bibliotekos,
+  versija = sapply(
+    svm_bibliotekos,
+    function(p) as.character(packageVersion(p))
+  ),
+  row.names = NULL
+)
+
+cat("\n--- NAUDOJAMŲ BIBLIOTEKŲ VERSIJOS ---\n")
+print(svm_biblioteku_versijos, row.names = FALSE)
+
+write.csv(
+  svm_biblioteku_versijos,
+  "rezultatai/svm/biblioteku_versijos.csv",
+  row.names = FALSE
+)
+
+cat("\nR versija:", R.version.string, "\n")
+cat("Atsitiktinė sėkla:", SEED, "\n")
+
+
+# 14.2. Mokymo ir testavimo imčių indeksai -----------------
+
+svm_imciu_indeksai <- data.frame(
+  indeksas = seq_len(nrow(duom)),
+  id = duom$id,
+  klase = duom$class,
+  imtis = NA_character_
+)
+
+svm_imciu_indeksai$imtis[train_idx] <- "Mokymo"
+svm_imciu_indeksai$imtis[test_idx] <- "Testavimo"
+
+stopifnot(
+  length(intersect(train_idx, test_idx)) == 0,
+  length(train_idx) + length(test_idx) == nrow(duom),
+  !anyNA(svm_imciu_indeksai$imtis)
+)
+
+cat("\n--- MOKYMO IR TESTAVIMO IMTYS ---\n")
+print(table(svm_imciu_indeksai$imtis))
+
+print(
+  table(svm_imciu_indeksai$imtis, svm_imciu_indeksai$klase)
+)
+
+write.csv(
+  svm_imciu_indeksai,
+  "rezultatai/svm/imciu_indeksai.csv",
+  row.names = FALSE
+)
+
+saveRDS(
+  list(seed = SEED, train_idx = train_idx, test_idx = test_idx),
+  "rezultatai/svm/imciu_indeksai.rds"
+)
+
+
+# 14.3. Kryžminio validavimo indeksai ----------------------
+
+stopifnot(
+  length(fold_m) == nrow(mokymas),
+  length(unique(fold_m)) == K_CV,
+  all(fold_m %in% seq_len(K_CV))
+)
+
+svm_cv_indeksai <- bind_rows(
+  lapply(seq_len(K_CV), function(i) {
+    
+    val_idx <- which(fold_m == i)
+    tr_idx <- which(fold_m != i)
+    
+    data.frame(
+      fold = i,
+      indeksas_mokymo_imtyje = c(tr_idx, val_idx),
+      indeksas_duomenu_aibeje = train_idx[c(tr_idx, val_idx)],
+      id = mokymas$id[c(tr_idx, val_idx)],
+      klase = mokymas$class[c(tr_idx, val_idx)],
+      paskirtis = c(
+        rep("Mokymo", length(tr_idx)),
+        rep("Validavimo", length(val_idx))
+      )
+    )
+  })
+)
+
+svm_cv_val <- svm_cv_indeksai %>%
+  filter(paskirtis == "Validavimo")
+
+# Kiekvienas objektas validavimui naudojamas tik vieną kartą,
+# o testavimo objektai į CV nepatenka
+stopifnot(
+  nrow(svm_cv_indeksai) == nrow(mokymas) * K_CV,
+  all(table(svm_cv_val$id) == 1),
+  length(intersect(svm_cv_indeksai$indeksas_duomenu_aibeje, test_idx)) == 0
+)
+
+cat("\n--- CV IMČIŲ DYDŽIAI ---\n")
+print(table(svm_cv_indeksai$fold, svm_cv_indeksai$paskirtis))
+
+write.csv(
+  svm_cv_indeksai,
+  "rezultatai/svm/cv_indeksai.csv",
+  row.names = FALSE
+)
+
+saveRDS(
+  list(seed = SEED, K_CV = K_CV, train_idx = train_idx, fold_m = fold_m),
+  "rezultatai/svm/cv_indeksai.rds"
+)
+
+
+# 14.4. Eksperimento konfigūracija -------------------------
+
+svm_konfiguracija <- data.frame(
+  parametras = c(
+    "Algoritmas", "Branduolys", "Atsitiktine_sekla",
+    "Duomenu_objektu_skaicius", "Pozymiu_skaicius",
+    "Teigiama_klase", "Testavimo_imties_dalis",
+    "Pradine_mokymo_imtis", "Galutine_mokymo_imtis",
+    "Pasalintos_mokymo_isskirtys", "Testavimo_imtis",
+    "CV_daliu_skaicius", "Pagrindine_metrika",
+    "Trukstamu_reiksmiu_pildymas",
+    "Ekstremaliu_isskirciu_kriterijus", "Normavimo_metodas",
+    "Klasiu_balansavimas", "Hiperparametru_kombinacijos",
+    "CV_modeliu_mokymu_skaicius", "Klasifikavimo_slenkstis",
+    "Geriausias_cost", "Geriausias_gamma",
+    "Atraminiu_vektoriu_skaicius_galutiniame"
+  ),
+  reiksme = as.character(c(
+    "SVM (e1071)", "radial (RBF)", SEED,
+    nrow(duom), length(pozymiai),
+    "Premium", TEST_DALIS,
+    nrow(mokymas), nrow(p_gal$Xtr),
+    nrow(mokymas) - nrow(p_gal$Xtr), nrow(Xte),
+    K_CV, "Macro-F1",
+    "Mokymo imties medianos",
+    "3 x IQR", "Mediana ir IQR",
+    "Netaikytas", nrow(svm_grid),
+    nrow(svm_grid) * K_CV, 0.5,
+    svm_geriausias$cost, svm_geriausias$gamma,
+    svm_galutinis$tot.nSV
+  ))
+)
+
+cat("\n--- EKSPERIMENTŲ KONFIGŪRACIJA ---\n")
+print(svm_konfiguracija, row.names = FALSE)
+
+write.csv(
+  svm_konfiguracija,
+  "rezultatai/svm/eksperimentu_konfiguracija.csv",
+  row.names = FALSE
+)
+
+saveRDS(
+  list(
+    seed = SEED,
+    K_CV = K_CV,
+    test_dalis = TEST_DALIS,
+    klases = KLASES,
+    pozymiai = pozymiai,
+    train_idx = train_idx,
+    test_idx = test_idx,
+    fold_m = fold_m,
+    hiperparametru_tinklelis = svm_grid,
+    geriausi_hiperparametrai = svm_geriausias,
+    galutinio_mokymo_keep = p_gal$keep,
+    konfiguracija = svm_konfiguracija,
+    bibliotekos = svm_biblioteku_versijos
+  ),
+  "rezultatai/svm/tyrimo_konfiguracija.rds"
+)
+
+cat("\nEksperimentų konfigūracija išsaugota.\n")
